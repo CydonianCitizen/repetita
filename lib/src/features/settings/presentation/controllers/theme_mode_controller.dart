@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../../../core/database/database_provider.dart';
+import '../../../../core/database/db_setting_helper.dart';
 import '../../domain/app_theme_mode.dart';
 
 part 'theme_mode_controller.g.dart';
@@ -12,34 +11,17 @@ class ThemeModeController extends _$ThemeModeController {
 
   @override
   AppThemeMode build() {
-    _loadFromDb();
+    loadDbSetting(
+      ref,
+      _key,
+      (s) => decodeEnumByName(AppThemeMode.values, s),
+      (v) => state = v,
+    );
     return AppThemeMode.system;
-  }
-
-  Future<void> _loadFromDb() async {
-    try {
-      final db = ref.read(databaseProvider);
-      final saved = await db.getSetting(_key);
-      if (saved != null) {
-        final mode = AppThemeMode.values.cast<AppThemeMode?>().firstWhere(
-          (m) => m?.name == saved,
-          orElse: () => null,
-        );
-        if (mode != null && ref.mounted) {
-          state = mode;
-        }
-      }
-    } catch (e) {
-      debugPrint('Failed to load theme mode: $e');
-    }
   }
 
   Future<void> setThemeMode(AppThemeMode mode) async {
     state = mode;
-    try {
-      await ref.read(databaseProvider).setSetting(_key, mode.name);
-    } catch (e) {
-      debugPrint('Failed to save theme mode: $e');
-    }
+    await saveDbSetting(ref, _key, mode.name);
   }
 }

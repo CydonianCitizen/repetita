@@ -1,7 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../../../core/database/database_provider.dart';
+import '../../../../core/database/db_setting_helper.dart';
 
 part 'type_in_controller.g.dart';
 
@@ -11,38 +10,14 @@ class TypeInPracticeController extends _$TypeInPracticeController {
 
   @override
   bool build() {
-    _loadFromDb();
+    loadDbSetting(ref, _key, (s) => s == 'true', (v) => state = v);
     return false;
   }
 
-  Future<void> _loadFromDb() async {
-    try {
-      final db = ref.read(databaseProvider);
-      final saved = await db.getSetting(_key);
-      if (saved != null && ref.mounted) {
-        state = saved == 'true';
-      }
-    } catch (e) {
-      debugPrint('Failed to load type-in setting: $e');
-    }
-  }
-
-  Future<void> toggle() async {
-    final newValue = !state;
-    state = newValue;
-    try {
-      await ref.read(databaseProvider).setSetting(_key, newValue.toString());
-    } catch (e) {
-      debugPrint('Failed to save type-in setting: $e');
-    }
-  }
+  Future<void> toggle() => setValue(!state);
 
   Future<void> setValue(bool value) async {
     state = value;
-    try {
-      await ref.read(databaseProvider).setSetting(_key, value.toString());
-    } catch (e) {
-      debugPrint('Failed to save type-in setting: $e');
-    }
+    await saveDbSetting(ref, _key, value.toString());
   }
 }

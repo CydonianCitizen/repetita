@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/database/database_provider.dart';
+import '../../../../core/database/db_setting_helper.dart';
 
 part 'tts_settings_controller.g.dart';
 
@@ -63,30 +64,16 @@ class TtsSettingsController extends _$TtsSettingsController {
   Future<void> toggleAutoTts() async {
     final newValue = !state.autoTtsEnabled;
     state = state.copyWith(autoTtsEnabled: newValue);
-    try {
-      await ref
-          .read(databaseProvider)
-          .setSetting(_keyEnabled, newValue.toString());
-    } catch (e) {
-      debugPrint('Failed to save auto TTS setting: $e');
-    }
+    await saveDbSetting(ref, _keyEnabled, newValue.toString());
   }
 
   Future<void> setSpeechRate(double rate) async {
     state = state.copyWith(speechRate: rate);
-    try {
-      await ref.read(databaseProvider).setSetting(_keyRate, rate.toString());
-    } catch (e) {
-      debugPrint('Failed to save TTS speech rate: $e');
-    }
+    await saveDbSetting(ref, _keyRate, rate.toString());
   }
 
   Future<void> setLanguage(String? language) async {
     state = state.copyWith(language: language);
-    try {
-      await ref.read(databaseProvider).setSetting(_keyLang, language ?? '');
-    } catch (e) {
-      debugPrint('Failed to save TTS language: $e');
-    }
+    await saveDbSetting(ref, _keyLang, language ?? '');
   }
 }

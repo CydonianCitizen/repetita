@@ -1,7 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../../../core/database/database_provider.dart';
+import '../../../../core/database/db_setting_helper.dart';
 import '../../domain/animation_level.dart';
 
 part 'animation_level_controller.g.dart';
@@ -12,34 +11,17 @@ class AnimationLevelController extends _$AnimationLevelController {
 
   @override
   AnimationLevel build() {
-    _loadFromDb();
+    loadDbSetting(
+      ref,
+      _key,
+      (s) => decodeEnumByName(AnimationLevel.values, s),
+      (v) => state = v,
+    );
     return AnimationLevel.standard;
-  }
-
-  Future<void> _loadFromDb() async {
-    try {
-      final db = ref.read(databaseProvider);
-      final saved = await db.getSetting(_key);
-      if (saved != null && ref.mounted) {
-        final level = AnimationLevel.values.cast<AnimationLevel?>().firstWhere(
-          (l) => l?.name == saved,
-          orElse: () => null,
-        );
-        if (level != null) {
-          state = level;
-        }
-      }
-    } catch (e) {
-      debugPrint('Failed to load animation level: $e');
-    }
   }
 
   Future<void> setLevel(AnimationLevel level) async {
     state = level;
-    try {
-      await ref.read(databaseProvider).setSetting(_key, level.name);
-    } catch (e) {
-      debugPrint('Failed to save animation level: $e');
-    }
+    await saveDbSetting(ref, _key, level.name);
   }
 }

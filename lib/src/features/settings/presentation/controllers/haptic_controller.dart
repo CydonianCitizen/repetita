@@ -1,7 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../../../core/database/database_provider.dart';
+import '../../../../core/database/db_setting_helper.dart';
 import '../../domain/haptic_intensity.dart';
 
 part 'haptic_controller.g.dart';
@@ -12,33 +11,17 @@ class HapticFeedbackController extends _$HapticFeedbackController {
 
   @override
   HapticIntensity build() {
-    _loadFromDb();
+    loadDbSetting(
+      ref,
+      _key,
+      (s) => decodeEnumByName(HapticIntensity.values, s),
+      (v) => state = v,
+    );
     return HapticIntensity.medium;
-  }
-
-  Future<void> _loadFromDb() async {
-    try {
-      final db = ref.read(databaseProvider);
-      final saved = await db.getSetting(_key);
-      if (saved != null && ref.mounted) {
-        final intensity = HapticIntensity.values
-            .cast<HapticIntensity?>()
-            .firstWhere((i) => i?.name == saved, orElse: () => null);
-        if (intensity != null) {
-          state = intensity;
-        }
-      }
-    } catch (e) {
-      debugPrint('Failed to load haptic intensity: $e');
-    }
   }
 
   Future<void> setIntensity(HapticIntensity intensity) async {
     state = intensity;
-    try {
-      await ref.read(databaseProvider).setSetting(_key, intensity.name);
-    } catch (e) {
-      debugPrint('Failed to save haptic intensity: $e');
-    }
+    await saveDbSetting(ref, _key, intensity.name);
   }
 }
