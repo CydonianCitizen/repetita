@@ -3,11 +3,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import 'sync_storage_adapter.dart';
-
-/// Filesystem directory implementation of [SyncStorageAdapter] for desktop,
+/// Filesystem directory storage for Zero-Cloud Sync across desktop,
 /// USB drives, SMB mounts, and Syncthing folders.
-class DirectorySyncStorageAdapter implements SyncStorageAdapter {
+class DirectorySyncStorageAdapter {
   DirectorySyncStorageAdapter({
     required this.rootDir,
     required this.ownDeviceId,
@@ -23,7 +21,6 @@ class DirectorySyncStorageAdapter implements SyncStorageAdapter {
   File _peerFile(String peerNodeId) =>
       File(p.join(_nodesDir.path, peerNodeId, 'events.jsonl'));
 
-  @override
   Future<List<String>> listPeerNodeIds() async {
     if (!await _nodesDir.exists()) return [];
 
@@ -43,14 +40,12 @@ class DirectorySyncStorageAdapter implements SyncStorageAdapter {
     return peerIds;
   }
 
-  @override
   Future<int> getPeerFileSize(String peerNodeId) async {
     final file = _peerFile(peerNodeId);
     if (!await file.exists()) return 0;
     return file.length();
   }
 
-  @override
   Future<({List<String> lines, int newByteOffset})> readPeerEvents(
     String peerNodeId, {
     required int fromByteOffset,
@@ -101,13 +96,11 @@ class DirectorySyncStorageAdapter implements SyncStorageAdapter {
     }
   }
 
-  @override
   Future<int> getOwnFileSize() async {
     if (!await _ownFile.exists()) return 0;
     return _ownFile.length();
   }
 
-  @override
   Future<void> appendOwnEvent(String eventLine) async {
     if (!await _ownDir.exists()) {
       await _ownDir.create(recursive: true);
@@ -136,7 +129,6 @@ class DirectorySyncStorageAdapter implements SyncStorageAdapter {
     }
   }
 
-  @override
   Future<void> rewriteOwnFile(
     String epochHeaderLine, [
     List<String> eventLines = const [],

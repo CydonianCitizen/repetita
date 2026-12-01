@@ -4,8 +4,8 @@ import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
 import 'column_group_merger.dart';
+import 'directory_sync_storage_adapter.dart';
 import 'sync_event.dart';
-import 'sync_storage_adapter.dart';
 
 class SyncSummary {
   const SyncSummary({
@@ -30,7 +30,7 @@ class FileBasedSyncService {
   }) : merger = ColumnGroupMerger(db);
 
   final AppDatabase db;
-  final SyncStorageAdapter storage;
+  final DirectorySyncStorageAdapter storage;
   final String localDeviceId;
   final ColumnGroupMerger merger;
 
