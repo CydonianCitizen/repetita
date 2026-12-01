@@ -42,6 +42,9 @@ class ColumnGroupMerger {
         for (final ct in e.cardTags) {
           await applyCardTag(ct);
         }
+        for (final r in e.reviewLogs) {
+          await applyReviewLog(r);
+        }
       case CardSyncEvent c:
         await applyCard(c);
       case DeckSyncEvent d:
@@ -59,6 +62,7 @@ class ColumnGroupMerger {
 
   /// Merges a tombstone record. If the entity exists locally, it is deleted.
   Future<void> applyTombstone(TombstoneSyncEvent event) async {
+    await db.advanceHlcFromRemote(event.deletedHlc);
     final existing = await (db.select(
       db.syncTombstones,
     )..where((t) => t.globalId.equals(event.globalId))).getSingleOrNull();
@@ -97,6 +101,7 @@ class ColumnGroupMerger {
 
   /// Merges a Deck with HLC comparison.
   Future<void> applyDeck(DeckSyncEvent event) async {
+    await db.advanceHlcFromRemote(event.updatedHlc);
     final tombstone = await (db.select(
       db.syncTombstones,
     )..where((t) => t.globalId.equals(event.globalId))).getSingleOrNull();
@@ -137,6 +142,8 @@ class ColumnGroupMerger {
 
   /// Merges a Card using dual HLC Column-Group LWW.
   Future<void> applyCard(CardSyncEvent event) async {
+    await db.advanceHlcFromRemote(event.contentHlc);
+    await db.advanceHlcFromRemote(event.scheduleHlc);
     final tombstone = await (db.select(
       db.syncTombstones,
     )..where((t) => t.globalId.equals(event.globalId))).getSingleOrNull();
@@ -265,6 +272,7 @@ class ColumnGroupMerger {
 
   /// Merges a Tag record with HLC comparison.
   Future<void> applyTag(TagSyncEvent event) async {
+    await db.advanceHlcFromRemote(event.updatedHlc);
     final tombstone = await (db.select(
       db.syncTombstones,
     )..where((t) => t.globalId.equals(event.globalId))).getSingleOrNull();
@@ -301,6 +309,7 @@ class ColumnGroupMerger {
 
   /// Merges a CardTag association.
   Future<void> applyCardTag(CardTagSyncEvent event) async {
+    await db.advanceHlcFromRemote(event.updatedHlc);
     final card = await (db.select(
       db.cards,
     )..where((t) => t.globalId.equals(event.cardGlobalId))).getSingleOrNull();

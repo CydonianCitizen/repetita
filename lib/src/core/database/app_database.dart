@@ -220,14 +220,44 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  Hlc? _hlc;
+  String? _cachedDeviceId;
+
+  Hlc? get currentHlc => _hlc;
+
   Future<String> getOrCreateDeviceId() async {
+    if (_cachedDeviceId != null) return _cachedDeviceId!;
     final existing = await getSetting('sync_device_id');
     if (existing != null && existing.isNotEmpty) {
+      _cachedDeviceId = existing;
       return existing;
     }
     final newId = SyncIds.uuidV7();
     await setSetting('sync_device_id', newId);
+    _cachedDeviceId = newId;
     return newId;
+  }
+
+  Future<Hlc> nextHlc([DateTime? now]) async {
+    final deviceId = await getOrCreateDeviceId();
+    var base = _hlc;
+    if (base == null) {
+      final saved = Hlc.tryParse(await getSetting('sync_last_hlc'));
+      base = saved != null
+          ? Hlc(millis: saved.millis, counter: saved.counter, nodeId: deviceId)
+          : Hlc.initial(deviceId, now);
+    }
+    final next = base.send(now);
+    _hlc = next;
+    return next;
+  }
+
+  Future<void> advanceHlcFromRemote(String packedRemoteHlc) async {
+    final remote = Hlc.tryParse(packedRemoteHlc);
+    if (remote == null) return;
+    final deviceId = await getOrCreateDeviceId();
+    final base = _hlc ?? Hlc.initial(deviceId);
+    _hlc = base.receive(remote);
   }
 
   Future<String?> getSetting(String key) async {

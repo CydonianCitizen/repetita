@@ -4,6 +4,7 @@ import '../../../core/algorithms/fsrs/models/fsrs_card.dart';
 import '../../../core/algorithms/fsrs/models/record_log.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/tables.dart';
+import '../../../core/sync/sync_ids.dart';
 import '../domain/models/custom_study_config.dart';
 
 part 'study_session_dao.g.dart';
@@ -117,6 +118,11 @@ class StudySessionDao extends DatabaseAccessor<AppDatabase>
     required ReviewLogSnapshot logSnapshot,
   }) {
     return transaction(() async {
+      final hlc = (await attachedDatabase.nextHlc(logSnapshot.reviewedAt)).pack();
+      final card = await (select(
+        cards,
+      )..where((t) => t.id.equals(cardId))).getSingleOrNull();
+
       await (update(cards)..where((t) => t.id.equals(cardId))).write(
         CardsCompanion(
           state: Value(updatedCard.state.value),
@@ -127,6 +133,7 @@ class StudySessionDao extends DatabaseAccessor<AppDatabase>
           reps: Value(updatedCard.reps),
           lapses: Value(updatedCard.lapses),
           easinessFactor: Value(updatedCard.easinessFactor),
+          scheduleHlc: Value(hlc),
         ),
       );
 
@@ -143,6 +150,8 @@ class StudySessionDao extends DatabaseAccessor<AppDatabase>
           scheduledDays: logSnapshot.scheduledDays,
           reviewedAt: logSnapshot.reviewedAt,
           easinessFactor: Value(logSnapshot.easinessFactor),
+          globalId: Value(SyncIds.uuidV7(logSnapshot.reviewedAt)),
+          cardGlobalId: Value(card?.globalId ?? ''),
         ),
       );
 
@@ -156,6 +165,7 @@ class StudySessionDao extends DatabaseAccessor<AppDatabase>
     required int reviewLogId,
   }) {
     return transaction(() async {
+      final hlc = (await attachedDatabase.nextHlc()).pack();
       await (update(cards)..where((t) => t.id.equals(cardId))).write(
         CardsCompanion(
           state: Value(previousCard.state.value),
@@ -166,6 +176,7 @@ class StudySessionDao extends DatabaseAccessor<AppDatabase>
           reps: Value(previousCard.reps),
           lapses: Value(previousCard.lapses),
           easinessFactor: Value(previousCard.easinessFactor),
+          scheduleHlc: Value(hlc),
         ),
       );
 

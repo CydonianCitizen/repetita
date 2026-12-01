@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:repetita/src/core/algorithms/fsrs/models/fsrs_card.dart';
+import 'package:repetita/src/core/algorithms/fsrs/models/fsrs_models.dart';
+import 'package:repetita/src/core/algorithms/fsrs/models/record_log.dart';
 import 'package:repetita/src/core/database/app_database.dart';
 import 'package:repetita/src/core/sync/directory_sync_storage_adapter.dart';
 import 'package:repetita/src/core/sync/file_based_sync_service.dart';
@@ -311,6 +314,69 @@ void main() {
       final bDecks = await dbB.select(dbB.decks).get();
       expect(bDecks, hasLength(1));
       expect(bDecks.first.name, 'History');
+    });
+
+    test('DAO write path populates globalId/HLC and syncs incremental delta', () async {
+      final deckId = await dbA.decksDao.createDeck(name: 'DAO Deck');
+      final cardId = await dbA.cardsDao.createCard(
+        deckId: deckId,
+        front: 'Q1',
+        back: 'A1',
+      );
+      await syncA.sync();
+      await syncB.sync();
+
+      var bCards = await dbB.select(dbB.cards).get();
+      expect(bCards, hasLength(1));
+      expect(bCards.first.front, 'Q1');
+      expect(bCards.first.globalId, isNotEmpty);
+
+      // Update content and record a review on Node A after initial epoch
+      await dbA.cardsDao.updateCardContent(
+        id: cardId,
+        front: 'Q1 edited',
+        back: 'A1 edited',
+      );
+      final reviewNow = DateTime.now().toUtc();
+      await dbA.studySessionDao.recordReview(
+        cardId: cardId,
+        updatedCard: FsrsCard(
+          state: CardState.review,
+          stability: 4.5,
+          difficulty: 5.0,
+          due: reviewNow.add(const Duration(days: 4)),
+          lastReview: reviewNow,
+          reps: 1,
+          lapses: 0,
+        ),
+        logSnapshot: ReviewLogSnapshot(
+          rating: Rating.good,
+          state: CardState.newCard,
+          due: reviewNow,
+          stability: 4.5,
+          difficulty: 5.0,
+          elapsedDays: 0,
+          lastElapsedDays: 0,
+          scheduledDays: 4,
+          reviewedAt: reviewNow,
+        ),
+      );
+
+      await syncA.sync();
+      await syncB.sync();
+
+      bCards = await dbB.select(dbB.cards).get();
+      expect(bCards.first.front, 'Q1 edited');
+      expect(bCards.first.reps, 1);
+      final bLogs = await dbB.select(dbB.reviewLogs).get();
+      expect(bLogs, hasLength(1));
+
+      // Delete card via DAO -> tombstone propagates to Node B
+      await dbA.cardsDao.deleteCard(cardId);
+      await syncA.sync();
+      await syncB.sync();
+
+      expect(await dbB.select(dbB.cards).get(), isEmpty);
     });
   });
 }

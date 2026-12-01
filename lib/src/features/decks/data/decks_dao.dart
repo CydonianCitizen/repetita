@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/tables.dart';
+import '../../../core/sync/sync_ids.dart';
 
 part 'decks_dao.g.dart';
 
@@ -71,14 +72,18 @@ class DecksDao extends DatabaseAccessor<AppDatabase> with _$DecksDaoMixin {
     required String name,
     String? description,
     DateTime? now,
-  }) {
+  }) async {
     final effectiveNow = (now ?? DateTime.now()).toUtc();
+    final globalId = SyncIds.uuidV7(effectiveNow);
+    final hlc = (await attachedDatabase.nextHlc(effectiveNow)).pack();
     return into(decks).insert(
       DecksCompanion.insert(
         name: name.trim(),
         description: Value(description?.trim()),
         createdAt: Value(effectiveNow),
         updatedAt: Value(effectiveNow),
+        globalId: Value(globalId),
+        updatedHlc: Value(hlc),
       ),
     );
   }
@@ -88,14 +93,16 @@ class DecksDao extends DatabaseAccessor<AppDatabase> with _$DecksDaoMixin {
     required String name,
     String? description,
     DateTime? now,
-  }) {
+  }) async {
     final effectiveNow = (now ?? DateTime.now()).toUtc();
+    final hlc = (await attachedDatabase.nextHlc(effectiveNow)).pack();
     return (update(decks)..where((t) => t.id.equals(id)))
         .write(
           DecksCompanion(
             name: Value(name.trim()),
             description: Value(description?.trim()),
             updatedAt: Value(effectiveNow),
+            updatedHlc: Value(hlc),
           ),
         )
         .then((rows) => rows > 0);
@@ -113,18 +120,53 @@ class DecksDao extends DatabaseAccessor<AppDatabase> with _$DecksDaoMixin {
     required int deckId,
     DateTime? examDate,
     double? targetRetention,
-  }) {
+  }) async {
+    final hlc = (await attachedDatabase.nextHlc()).pack();
     return (update(decks)..where((t) => t.id.equals(deckId)))
         .write(
           DecksCompanion(
             examDate: Value(examDate?.toUtc()),
             targetRetention: Value(targetRetention),
+            updatedHlc: Value(hlc),
           ),
         )
         .then((rows) => rows > 0);
   }
 
   Future<int> deleteDeck(int id) {
-    return (delete(decks)..where((t) => t.id.equals(id))).go();
+    return transaction(() async {
+      final deck = await getDeckById(id);
+      if (deck != null && deck.globalId.isNotEmpty) {
+        final hlc = (await attachedDatabase.nextHlc()).pack();
+        final deckCards = await (select(
+          cards,
+        )..where((t) => t.deckId.equals(id))).get();
+        await batch((b) {
+          b.insert(
+            attachedDatabase.syncTombstones,
+            SyncTombstonesCompanion(
+              globalId: Value(deck.globalId),
+              deletedHlc: Value(hlc),
+              entityType: const Value(1),
+            ),
+            mode: InsertMode.insertOrReplace,
+          );
+          for (final card in deckCards) {
+            if (card.globalId.isNotEmpty) {
+              b.insert(
+                attachedDatabase.syncTombstones,
+                SyncTombstonesCompanion(
+                  globalId: Value(card.globalId),
+                  deletedHlc: Value(hlc),
+                  entityType: const Value(0),
+                ),
+                mode: InsertMode.insertOrReplace,
+              );
+            }
+          }
+        });
+      }
+      return (delete(decks)..where((t) => t.id.equals(id))).go();
+    });
   }
 }

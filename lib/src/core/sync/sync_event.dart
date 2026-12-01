@@ -27,6 +27,7 @@ class EpochHeaderSyncEvent extends SyncEvent {
     this.decks = const [],
     this.tags = const [],
     this.cardTags = const [],
+    this.reviewLogs = const [],
     this.tombstones = const [],
   });
 
@@ -37,6 +38,7 @@ class EpochHeaderSyncEvent extends SyncEvent {
   final List<DeckSyncEvent> decks;
   final List<TagSyncEvent> tags;
   final List<CardTagSyncEvent> cardTags;
+  final List<ReviewLogSyncEvent> reviewLogs;
   final List<TombstoneSyncEvent> tombstones;
 
   @override
@@ -49,6 +51,7 @@ class EpochHeaderSyncEvent extends SyncEvent {
     'decks': decks.map((d) => d.toJson()).toList(),
     'tags': tags.map((t) => t.toJson()).toList(),
     'card_tags': cardTags.map((ct) => ct.toJson()).toList(),
+    'review_logs': reviewLogs.map((r) => r.toJson()).toList(),
     'tombstones': tombstones.map((t) => t.toJson()).toList(),
   };
 
@@ -76,6 +79,13 @@ class EpochHeaderSyncEvent extends SyncEvent {
     cardTags:
         (json['card_tags'] as List<dynamic>?)
             ?.map((ct) => CardTagSyncEvent.fromJson(ct as Map<String, dynamic>))
+            .toList() ??
+        const [],
+    reviewLogs:
+        (json['review_logs'] as List<dynamic>?)
+            ?.map(
+              (r) => ReviewLogSyncEvent.fromJson(r as Map<String, dynamic>),
+            )
             .toList() ??
         const [],
     tombstones:

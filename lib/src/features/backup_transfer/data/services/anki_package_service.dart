@@ -439,37 +439,21 @@ class AnkiPackageService {
       int cardsImported = 0;
       for (final card in cards) {
         final deckId = deckIdMap[card.deckName]!;
-        final cardId = await db
-            .into(db.cards)
-            .insert(
-              CardsCompanion.insert(
-                deckId: deckId,
-                front: card.front,
-                back: card.back,
-                due: effectiveNow,
-                state: const Value(0),
-                stability: const Value(0.0),
-                difficulty: const Value(0.0),
-                reps: const Value(0),
-                lapses: const Value(0),
-                createdAt: Value(effectiveNow),
-                isSuspended: const Value(false),
-                clozeIndex: Value(card.clozeIndex),
-                easinessFactor: Value(card.easinessFactor),
-                noteId: Value(card.noteId),
-              ),
-            );
+        final cardId = await db.cardsDao.createCard(
+          deckId: deckId,
+          front: card.front,
+          back: card.back,
+          clozeIndex: card.clozeIndex,
+          noteId: card.noteId,
+          easinessFactor: card.easinessFactor,
+          now: effectiveNow,
+        );
         cardsImported++;
 
         for (final tag in card.tags) {
           final tagId = tagIdMap[tag];
           if (tagId != null) {
-            await db
-                .into(db.cardTags)
-                .insert(
-                  CardTagsCompanion.insert(cardId: cardId, tagId: tagId),
-                  mode: InsertMode.insertOrIgnore,
-                );
+            await db.tagsDao.addTagToCard(cardId, tagId);
           }
         }
       }

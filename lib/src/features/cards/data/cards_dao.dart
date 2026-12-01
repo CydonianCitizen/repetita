@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/tables.dart';
+import '../../../core/sync/sync_ids.dart';
 import '../domain/card_entity.dart';
 
 part 'cards_dao.g.dart';
@@ -76,12 +77,19 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
     required String back,
     int? clozeIndex,
     int? noteId,
+    double easinessFactor = 2.5,
     DateTime? now,
-  }) {
+  }) async {
     final effectiveNow = (now ?? DateTime.now()).toUtc();
+    final deck = await (select(
+      attachedDatabase.decks,
+    )..where((t) => t.id.equals(deckId))).getSingleOrNull();
+    final globalId = SyncIds.uuidV7(effectiveNow);
+    final hlc = (await attachedDatabase.nextHlc(effectiveNow)).pack();
     return into(cards).insert(
       CardsCompanion.insert(
         deckId: deckId,
+        deckGlobalId: Value(deck?.globalId ?? ''),
         front: front.trim(),
         back: back.trim(),
         state: const Value(0),
@@ -93,7 +101,11 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
         createdAt: Value(effectiveNow),
         isSuspended: const Value(false),
         clozeIndex: Value(clozeIndex),
+        easinessFactor: Value(easinessFactor),
         noteId: Value(noteId),
+        globalId: Value(globalId),
+        contentHlc: Value(hlc),
+        scheduleHlc: Value(hlc),
       ),
     );
   }
@@ -125,48 +137,67 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
     });
   }
 
-  Future<int> unburyDeckCards(int deckId) {
+  Future<int> unburyDeckCards(int deckId) async {
+    final hlc = (await attachedDatabase.nextHlc()).pack();
     return (update(cards)
           ..where((t) => t.deckId.equals(deckId) & t.buriedUntil.isNotNull()))
-        .write(const CardsCompanion(buriedUntil: Value(null)));
+        .write(CardsCompanion(buriedUntil: const Value(null), scheduleHlc: Value(hlc)));
   }
 
   Future<int> burySiblingCards({
     required int noteId,
     required int excludeCardId,
     DateTime? now,
-  }) {
+  }) async {
     final tomorrow = computeTomorrowMidnight(now);
+    final hlc = (await attachedDatabase.nextHlc(now)).pack();
     return (update(cards)..where(
           (t) =>
               t.noteId.equals(noteId) &
               t.id.equals(excludeCardId).not() &
               t.isSuspended.equals(false),
         ))
-        .write(CardsCompanion(buriedUntil: Value(tomorrow)));
+        .write(CardsCompanion(buriedUntil: Value(tomorrow), scheduleHlc: Value(hlc)));
   }
 
   Future<bool> updateCardContent({
     required int id,
     required String front,
     required String back,
-  }) {
+  }) async {
+    final hlc = (await attachedDatabase.nextHlc()).pack();
     return (update(cards)..where((t) => t.id.equals(id)))
         .write(
-          CardsCompanion(front: Value(front.trim()), back: Value(back.trim())),
+          CardsCompanion(
+            front: Value(front.trim()),
+            back: Value(back.trim()),
+            contentHlc: Value(hlc),
+          ),
         )
         .then((rows) => rows > 0);
   }
 
-  Future<bool> setCardSuspended(int id, bool isSuspended) {
+  Future<bool> setCardSuspended(int id, bool isSuspended) async {
+    final hlc = (await attachedDatabase.nextHlc()).pack();
     return (update(cards)..where((t) => t.id.equals(id)))
-        .write(CardsCompanion(isSuspended: Value(isSuspended)))
+        .write(
+          CardsCompanion(
+            isSuspended: Value(isSuspended),
+            scheduleHlc: Value(hlc),
+          ),
+        )
         .then((rows) => rows > 0);
   }
 
-  Future<bool> _buryCard(int id, DateTime until) {
+  Future<bool> _buryCard(int id, DateTime until) async {
+    final hlc = (await attachedDatabase.nextHlc()).pack();
     return (update(cards)..where((t) => t.id.equals(id)))
-        .write(CardsCompanion(buriedUntil: Value(until.toUtc())))
+        .write(
+          CardsCompanion(
+            buriedUntil: Value(until.toUtc()),
+            scheduleHlc: Value(hlc),
+          ),
+        )
         .then((rows) => rows > 0);
   }
 
@@ -174,9 +205,12 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
     return _buryCard(id, computeTomorrowMidnight(now));
   }
 
-  Future<bool> unburyCard(int id) {
+  Future<bool> unburyCard(int id) async {
+    final hlc = (await attachedDatabase.nextHlc()).pack();
     return (update(cards)..where((t) => t.id.equals(id)))
-        .write(const CardsCompanion(buriedUntil: Value(null)))
+        .write(
+          CardsCompanion(buriedUntil: const Value(null), scheduleHlc: Value(hlc)),
+        )
         .then((rows) => rows > 0);
   }
 
@@ -184,20 +218,25 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
     return (select(cards)..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
-  Future<bool> setCardFlag(int id, int flag) {
+  Future<bool> setCardFlag(int id, int flag) async {
+    final hlc = (await attachedDatabase.nextHlc()).pack();
     return (update(cards)..where((t) => t.id.equals(id)))
-        .write(CardsCompanion(flag: Value(flag)))
+        .write(CardsCompanion(flag: Value(flag), scheduleHlc: Value(hlc)))
         .then((rows) => rows > 0);
   }
 
-  Future<bool> setCardDueDate(int id, DateTime due) {
+  Future<bool> setCardDueDate(int id, DateTime due) async {
+    final hlc = (await attachedDatabase.nextHlc()).pack();
     return (update(cards)..where((t) => t.id.equals(id)))
-        .write(CardsCompanion(due: Value(due.toUtc())))
+        .write(
+          CardsCompanion(due: Value(due.toUtc()), scheduleHlc: Value(hlc)),
+        )
         .then((rows) => rows > 0);
   }
 
-  Future<bool> resetCardProgress(int id) {
+  Future<bool> resetCardProgress(int id) async {
     final now = DateTime.now().toUtc();
+    final hlc = (await attachedDatabase.nextHlc(now)).pack();
     return (update(cards)..where((t) => t.id.equals(id)))
         .write(
           CardsCompanion(
@@ -209,6 +248,7 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
             easinessFactor: const Value(2.5),
             due: Value(now),
             lastReview: const Value(null),
+            scheduleHlc: Value(hlc),
           ),
         )
         .then((rows) => rows > 0);
@@ -230,15 +270,31 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
   Future<int> shiftDueDatesForVacation(int days) async {
     if (days <= 0) return 0;
     final seconds = days * 86400;
+    final hlc = (await attachedDatabase.nextHlc()).pack();
     return customUpdate(
-      'UPDATE cards SET due = due + ? WHERE state IN (1, 2, 3) AND is_suspended = 0',
-      variables: [Variable.withInt(seconds)],
+      'UPDATE cards SET due = due + ?, schedule_hlc = ? WHERE state IN (1, 2, 3) AND is_suspended = 0',
+      variables: [Variable.withInt(seconds), Variable.withString(hlc)],
       updates: {cards},
     );
   }
 
   Future<int> deleteCard(int id) {
-    return (delete(cards)..where((t) => t.id.equals(id))).go();
+    return transaction(() async {
+      final card = await getCardById(id);
+      if (card != null && card.globalId.isNotEmpty) {
+        final hlc = (await attachedDatabase.nextHlc()).pack();
+        await attachedDatabase
+            .into(attachedDatabase.syncTombstones)
+            .insertOnConflictUpdate(
+              SyncTombstonesCompanion(
+                globalId: Value(card.globalId),
+                deletedHlc: Value(hlc),
+                entityType: const Value(0),
+              ),
+            );
+      }
+      return (delete(cards)..where((t) => t.id.equals(id))).go();
+    });
   }
 
   Stream<List<Card>> watchAllCards({int? limit, int? offset}) {

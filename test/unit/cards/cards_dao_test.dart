@@ -81,7 +81,10 @@ void main() {
 
     test('watchCardsByDeck emits updates when cards are inserted', () async {
       final stream = cardsDao.watchCardsByDeck(deck1Id);
-      final expectation = expectLater(stream, emits(hasLength(1)));
+      final expectation = expectLater(
+        stream,
+        emitsInOrder([isEmpty, hasLength(1)]),
+      );
 
       await cardsDao.createCard(
         deckId: deck1Id,
