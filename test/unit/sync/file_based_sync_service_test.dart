@@ -2,15 +2,18 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:repetita/src/core/algorithms/fsrs/models/fsrs_card.dart';
 import 'package:repetita/src/core/algorithms/fsrs/models/fsrs_models.dart';
 import 'package:repetita/src/core/algorithms/fsrs/models/record_log.dart';
 import 'package:repetita/src/core/database/app_database.dart';
+import 'package:repetita/src/core/database/database_provider.dart';
 import 'package:repetita/src/core/sync/directory_sync_storage_adapter.dart';
 import 'package:repetita/src/core/sync/file_based_sync_service.dart';
 import 'package:repetita/src/core/sync/hlc.dart';
 import 'package:repetita/src/core/sync/sync_event.dart';
+import 'package:repetita/src/core/sync/sync_provider.dart';
 
 void main() {
   group('FileBasedSyncService Full 2-Node Sync Test', () {
@@ -378,5 +381,29 @@ void main() {
 
       expect(await dbB.select(dbB.cards).get(), isEmpty);
     });
+
+    test('SyncDirectoryNotifier transitions to AsyncError when DB fails', () async {
+      final throwingDb = _ThrowingSettingDb();
+      addTearDown(throwingDb.close);
+
+      final container = ProviderContainer(
+        overrides: [databaseProvider.overrideWithValue(throwingDb)],
+      );
+      addTearDown(container.dispose);
+
+      final sub = container.listen(syncDirectoryPathProvider, (_, _) {});
+      addTearDown(sub.close);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final state = container.read(syncDirectoryPathProvider);
+      expect(state.hasError, isTrue);
+    });
   });
+}
+
+class _ThrowingSettingDb extends AppDatabase {
+  _ThrowingSettingDb() : super.forTesting(NativeDatabase.memory());
+
+  @override
+  Future<String?> getSetting(String key) =>
+      Future.error(StateError('db read failed'));
 }
