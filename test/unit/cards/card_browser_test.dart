@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,10 +80,12 @@ void main() {
         back: 'C',
         now: now,
       );
-      await db.cardsDao.setCardDueDate(
-        c3,
-        now.add(const Duration(days: 10)),
-      ); // future
+      await (db.update(db.cards)..where((t) => t.id.equals(c3))).write(
+        CardsCompanion(
+          state: const Value(2),
+          due: Value(now.add(const Duration(days: 10))),
+        ),
+      ); // future review card
 
       // Deck filter
       final deck1Cards = await db.cardsDao.searchCardsGlobal(deckId: deck1);
@@ -155,30 +158,39 @@ void main() {
       final sub = container.listen(cardBrowserResultsProvider, (_, _) {});
       addTearDown(sub.close);
 
-      while (container.read(cardBrowserResultsProvider).isLoading) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
+      Future<List<CardWithDeckInfo>> waitForResults() async {
+        while (container.read(cardBrowserResultsProvider).isLoading) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        return container.read(cardBrowserResultsProvider).requireValue;
       }
 
-      var results = container.read(cardBrowserResultsProvider).requireValue;
+      var results = await waitForResults();
       expect(results.length, equals(2));
       expect(results.first.deckName, equals('Bio'));
 
       // Filter by query
       container.read(cardBrowserFilterProvider.notifier).setQuery('wall');
-      results = container.read(cardBrowserResultsProvider).requireValue;
+      results = await waitForResults();
       expect(results.length, equals(1));
       expect(results.first.card.front, equals('Cell wall'));
 
       // Reset
       container.read(cardBrowserFilterProvider.notifier).reset();
-      results = container.read(cardBrowserResultsProvider).requireValue;
+      results = await waitForResults();
       expect(results.length, equals(2));
 
       // Filter by flag
       container.read(cardBrowserFilterProvider.notifier).setFlag(2);
-      results = container.read(cardBrowserResultsProvider).requireValue;
+      results = await waitForResults();
       expect(results.length, equals(1));
       expect(results.first.card.front, equals('Nucleus'));
+
+      // Filter dueOnly includes New (state 0) cards regardless of clock skew
+      container.read(cardBrowserFilterProvider.notifier).reset();
+      container.read(cardBrowserFilterProvider.notifier).setDueOnly(true);
+      results = await waitForResults();
+      expect(results.length, equals(2));
     });
   });
 }

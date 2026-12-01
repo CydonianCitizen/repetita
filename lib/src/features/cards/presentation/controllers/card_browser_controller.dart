@@ -93,66 +93,34 @@ final cardBrowserFilterProvider =
       CardBrowserFilterNotifier.new,
     );
 
-final globalCardsStreamProvider = StreamProvider<List<CardEntity>>((ref) {
-  final dao = ref.watch(cardsDaoProvider);
-  return dao.watchAllCards().map(
-    (cards) => cards.map((c) => c.toEntity()).toList(),
-  );
-});
-
-final cardBrowserResultsProvider = Provider<AsyncValue<List<CardWithDeckInfo>>>(
+final cardBrowserResultsProvider = StreamProvider<List<CardWithDeckInfo>>(
   (ref) {
-    final allCardsAsync = ref.watch(globalCardsStreamProvider);
+    final dao = ref.watch(cardsDaoProvider);
     final decksAsync = ref.watch(deckListControllerProvider);
     final filter = ref.watch(cardBrowserFilterProvider);
     final now = ref.watch(clockProvider)().toUtc();
 
-    return allCardsAsync.when(
-      data: (cards) {
-        final decks = decksAsync.value ?? [];
-        final deckMap = {for (final d in decks) d.deck.id: d.deck.name};
+    final decks = decksAsync.value ?? [];
+    final deckMap = {for (final d in decks) d.deck.id: d.deck.name};
 
-        final query = filter.query.toLowerCase().trim();
-        final filtered = cards
-            .where((c) {
-              if (filter.deckId != null && c.deckId != filter.deckId) {
-                return false;
-              }
-              if (filter.flag != null && c.flag != filter.flag) {
-                return false;
-              }
-              if (filter.isSuspended != null &&
-                  c.isSuspended != filter.isSuspended) {
-                return false;
-              }
-              if (filter.dueOnly) {
-                if (c.isSuspended) return false;
-                final isBuried =
-                    c.buriedUntil != null && c.buriedUntil!.isAfter(now);
-                if (isBuried) return false;
-                final isDue =
-                    c.due.isBefore(now) || c.due.isAtSameMomentAs(now);
-                if (!isDue) return false;
-              }
-              if (query.isNotEmpty) {
-                final frontMatch = c.front.toLowerCase().contains(query);
-                final backMatch = c.back.toLowerCase().contains(query);
-                if (!frontMatch && !backMatch) return false;
-              }
-              return true;
-            })
-            .map((c) {
-              return CardWithDeckInfo(
-                card: c,
-                deckName: deckMap[c.deckId] ?? 'Deck #${c.deckId}',
-              );
-            })
-            .toList();
-
-        return AsyncData(filtered);
-      },
-      loading: () => const AsyncLoading(),
-      error: (err, st) => AsyncError(err, st),
-    );
+    return dao
+        .watchSearchCardsGlobal(
+          query: filter.query,
+          deckId: filter.deckId,
+          flag: filter.flag,
+          isSuspended: filter.isSuspended,
+          isDueOnly: filter.dueOnly,
+          dueCutoff: now,
+        )
+        .map(
+          (cards) => cards
+              .map(
+                (c) => CardWithDeckInfo(
+                  card: c.toEntity(),
+                  deckName: deckMap[c.deckId] ?? 'Deck #${c.deckId}',
+                ),
+              )
+              .toList(),
+        );
   },
 );

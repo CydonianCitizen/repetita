@@ -301,7 +301,7 @@ class _CardBrowserScreenState extends ConsumerState<CardBrowserScreen> {
               error: (err, st) => ErrorView(
                 title: l10n?.cards ?? 'Cards',
                 error: err,
-                onRetry: () => ref.invalidate(globalCardsStreamProvider),
+                onRetry: () => ref.invalidate(cardBrowserResultsProvider),
               ),
               data: (cards) {
                 if (cards.isEmpty) {

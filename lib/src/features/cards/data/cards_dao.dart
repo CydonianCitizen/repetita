@@ -297,19 +297,7 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
     });
   }
 
-  Stream<List<Card>> watchAllCards({int? limit, int? offset}) {
-    final query = select(cards)
-      ..orderBy([
-        (t) => OrderingTerm.desc(t.createdAt),
-        (t) => OrderingTerm.desc(t.id),
-      ]);
-    if (limit != null) {
-      query.limit(limit, offset: offset);
-    }
-    return query.watch();
-  }
-
-  Future<List<Card>> searchCardsGlobal({
+  SimpleSelectStatement<$CardsTable, Card> _buildGlobalSearchQuery({
     String? query,
     int? deckId,
     int? flag,
@@ -339,7 +327,7 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
         final cutoffUtc = (dueCutoff ?? DateTime.now()).toUtc();
         predicate =
             predicate &
-            t.due.isSmallerOrEqualValue(cutoffUtc) &
+            (t.state.equals(0) | t.due.isSmallerOrEqualValue(cutoffUtc)) &
             t.isSuspended.equals(false) &
             (t.buriedUntil.isNull() |
                 t.buriedUntil.isSmallerOrEqualValue(cutoffUtc));
@@ -355,6 +343,46 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
     if (limit != null) {
       q.limit(limit, offset: offset);
     }
-    return q.get();
+    return q;
   }
+
+  Future<List<Card>> searchCardsGlobal({
+    String? query,
+    int? deckId,
+    int? flag,
+    bool? isSuspended,
+    bool? isDueOnly,
+    DateTime? dueCutoff,
+    int? limit,
+    int? offset,
+  }) => _buildGlobalSearchQuery(
+    query: query,
+    deckId: deckId,
+    flag: flag,
+    isSuspended: isSuspended,
+    isDueOnly: isDueOnly,
+    dueCutoff: dueCutoff,
+    limit: limit,
+    offset: offset,
+  ).get();
+
+  Stream<List<Card>> watchSearchCardsGlobal({
+    String? query,
+    int? deckId,
+    int? flag,
+    bool? isSuspended,
+    bool? isDueOnly,
+    DateTime? dueCutoff,
+    int? limit,
+    int? offset,
+  }) => _buildGlobalSearchQuery(
+    query: query,
+    deckId: deckId,
+    flag: flag,
+    isSuspended: isSuspended,
+    isDueOnly: isDueOnly,
+    dueCutoff: dueCutoff,
+    limit: limit,
+    offset: offset,
+  ).watch();
 }
