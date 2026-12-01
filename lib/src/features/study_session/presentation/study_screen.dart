@@ -79,7 +79,10 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
         key: const Key('timebox_dialog'),
         title: Row(
           children: [
-            const Icon(Icons.timer_outlined, color: Colors.orange),
+            Icon(
+              Icons.timer_outlined,
+              color: Theme.of(dialogCtx).colorScheme.tertiary,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -145,21 +148,6 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
     }
   }
 
-  String _getFlagLabel(int flag, AppLocalizations? l10n) {
-    switch (flag) {
-      case 1:
-        return l10n?.flagRed ?? 'Red';
-      case 2:
-        return l10n?.flagOrange ?? 'Orange';
-      case 3:
-        return l10n?.flagGreen ?? 'Green';
-      case 4:
-        return l10n?.flagBlue ?? 'Blue';
-      default:
-        return l10n?.flag ?? 'Flag';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -200,7 +188,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
               l10n?.leechDetectedAlert ??
                   'Leech detected! Card lapsed multiple times.',
             ),
-            backgroundColor: Colors.deepOrange,
+            backgroundColor: colorScheme.error,
           ),
         );
       }
@@ -945,12 +933,13 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                                             ? getCardFlagColor(flag)
                                             : null;
 
-                                        return PopupMenuButton<int>(
+                                        return PopupMenuButton<int?>(
                                           key: const Key(
                                             'study_card_flag_button',
                                           ),
                                           tooltip: l10n?.flag ?? 'Flag',
                                           onSelected: (newFlag) async {
+                                            if (newFlag == null) return;
                                             await ref
                                                 .read(cardsDaoProvider)
                                                 .setCardFlag(
@@ -958,96 +947,10 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                                                   newFlag,
                                                 );
                                           },
-                                          itemBuilder: (context) {
-                                            final itemL10n =
-                                                AppLocalizations.of(context);
-                                            return [
-                                              PopupMenuItem(
-                                                value: 0,
-                                                child: Row(
-                                                  children: [
-                                                    const Icon(
-                                                      Icons.outlined_flag,
-                                                      size: 18,
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    Text(
-                                                      itemL10n?.flagNone ??
-                                                          'No Flag',
-                                                    ),
-                                                  ],
-                                                ),
+                                          itemBuilder: (context) =>
+                                              buildCardFlagMenuItems(
+                                                AppLocalizations.of(context),
                                               ),
-                                              PopupMenuItem(
-                                                value: 1,
-                                                child: Row(
-                                                  children: [
-                                                    const Icon(
-                                                      Icons.flag,
-                                                      size: 18,
-                                                      color: Colors.red,
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    Text(
-                                                      itemL10n?.flagRed ??
-                                                          'Red Flag',
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              PopupMenuItem(
-                                                value: 2,
-                                                child: Row(
-                                                  children: [
-                                                    const Icon(
-                                                      Icons.flag,
-                                                      size: 18,
-                                                      color: Colors.orange,
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    Text(
-                                                      itemL10n?.flagOrange ??
-                                                          'Orange Flag',
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              PopupMenuItem(
-                                                value: 3,
-                                                child: Row(
-                                                  children: [
-                                                    const Icon(
-                                                      Icons.flag,
-                                                      size: 18,
-                                                      color: Colors.green,
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    Text(
-                                                      itemL10n?.flagGreen ??
-                                                          'Green Flag',
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              PopupMenuItem(
-                                                value: 4,
-                                                child: Row(
-                                                  children: [
-                                                    const Icon(
-                                                      Icons.flag,
-                                                      size: 18,
-                                                      color: Colors.blue,
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    Text(
-                                                      itemL10n?.flagBlue ??
-                                                          'Blue Flag',
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ];
-                                          },
                                           child: IgnorePointer(
                                             child: OutlinedButton.icon(
                                               style: OutlinedButton.styleFrom(
@@ -1085,7 +988,11 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                                               ),
                                               label: Text(
                                                 flag > 0
-                                                    ? _getFlagLabel(flag, l10n)
+                                                    ? getCardFlagLabel(
+                                                        flag,
+                                                        l10n,
+                                                        short: true,
+                                                      )
                                                     : (l10n?.flag ?? 'Flag'),
                                                 overflow: TextOverflow.ellipsis,
                                                 maxLines: 1,

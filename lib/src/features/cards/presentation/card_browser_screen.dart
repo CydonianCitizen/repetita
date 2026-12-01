@@ -61,7 +61,7 @@ class _CardBrowserScreenState extends ConsumerState<CardBrowserScreen> {
         actions: [
           if (hasActiveFilters)
             IconButton(
-              tooltip: 'Reset filters',
+              tooltip: l10n?.resetFilters ?? 'Reset filters',
               icon: const Icon(Icons.filter_alt_off_outlined),
               onPressed: () {
                 _searchController.clear();
@@ -138,104 +138,53 @@ class _CardBrowserScreenState extends ConsumerState<CardBrowserScreen> {
                       ),
                     ),
                   ],
-                  child: FilterChip(
-                    avatar: const Icon(Icons.folder_outlined, size: 16),
-                    label: Text(
-                      selectedDeck ?? l10n?.filterAllDecks ?? 'All Decks',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                  child: IgnorePointer(
+                    child: FilterChip(
+                      avatar: const Icon(Icons.folder_outlined, size: 16),
+                      label: Text(
+                        selectedDeck ?? l10n?.filterAllDecks ?? 'All Decks',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      selected: filter.deckId != null,
+                      onSelected: (_) {},
                     ),
-                    selected: filter.deckId != null,
-                    onSelected: null,
                   ),
                 ),
                 const SizedBox(width: 8),
 
                 // Flag Selector Chip
                 PopupMenuButton<int?>(
-                  tooltip: 'Filter by Flag',
+                  tooltip: l10n?.filterFlag ?? 'Filter by Flag',
                   initialValue: filter.flag,
                   onSelected: (flag) {
                     ref.read(cardBrowserFilterProvider.notifier).setFlag(flag);
                   },
-                  itemBuilder: (context) => [
-                    const PopupMenuItem<int?>(
-                      value: null,
-                      child: Text('All Flags'),
-                    ),
-                    const PopupMenuDivider(),
-                    PopupMenuItem<int?>(
-                      value: 1,
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.flag,
-                            color: getCardFlagColor(1),
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          const Text('Red Flag'),
-                        ],
+                  itemBuilder: (context) => buildCardFlagMenuItems(
+                    AppLocalizations.of(context),
+                    includeAllOption: true,
+                  ),
+                  child: IgnorePointer(
+                    child: FilterChip(
+                      avatar: Icon(
+                        Icons.flag,
+                        size: 16,
+                        color: filter.flag != null
+                            ? getCardFlagColor(filter.flag!)
+                            : null,
                       ),
-                    ),
-                    PopupMenuItem<int?>(
-                      value: 2,
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.flag,
-                            color: getCardFlagColor(2),
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          const Text('Orange Flag'),
-                        ],
+                      label: Text(
+                        filter.flag != null
+                            ? getCardFlagLabel(
+                                filter.flag!,
+                                l10n,
+                                short: true,
+                              )
+                            : (l10n?.filterFlag ?? 'Flag'),
                       ),
+                      selected: filter.flag != null,
+                      onSelected: (_) {},
                     ),
-                    PopupMenuItem<int?>(
-                      value: 3,
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.flag,
-                            color: getCardFlagColor(3),
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          const Text('Green Flag'),
-                        ],
-                      ),
-                    ),
-                    PopupMenuItem<int?>(
-                      value: 4,
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.flag,
-                            color: getCardFlagColor(4),
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          const Text('Blue Flag'),
-                        ],
-                      ),
-                    ),
-                  ],
-                  child: FilterChip(
-                    avatar: Icon(
-                      Icons.flag,
-                      size: 16,
-                      color: filter.flag != null
-                          ? getCardFlagColor(filter.flag!)
-                          : null,
-                    ),
-                    label: Text(
-                      filter.flag != null
-                          ? 'Flag ${filter.flag}'
-                          : (l10n?.filterFlag ?? 'Flag'),
-                    ),
-                    selected: filter.flag != null,
-                    onSelected: null,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -457,12 +406,10 @@ class _CardBrowserScreenState extends ConsumerState<CardBrowserScreen> {
                                   IconButton(
                                     icon: const Icon(
                                       Icons.analytics_outlined,
-                                      size: 18,
+                                      size: 20,
                                     ),
-                                    visualDensity: VisualDensity.compact,
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                    tooltip: 'Card info',
+                                    tooltip:
+                                        l10n?.cardInfoTitle ?? 'Card Info',
                                     onPressed: () {
                                       showDialog<void>(
                                         context: context,

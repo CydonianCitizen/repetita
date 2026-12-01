@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/services/file_picker_service.dart';
 import '../../../core/sync/sync_provider.dart';
 import '../../settings/presentation/widgets/section_header.dart';
@@ -13,6 +14,7 @@ class SyncSettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
     final dirPathAsync = ref.watch(syncDirectoryPathProvider);
     final syncState = ref.watch(syncStateProvider);
 
@@ -20,12 +22,12 @@ class SyncSettingsScreen extends ConsumerWidget {
     final isConfigured = dirPath != null && dirPath.isNotEmpty;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Zero-Cloud Sync')),
+      appBar: AppBar(title: Text(l10n?.syncTitle ?? 'Zero-Cloud Sync')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           children: [
-            const SectionHeader(title: 'CARTELLA DI SINCRONIZZAZIONE'),
+            SectionHeader(title: l10n?.syncFolderSection ?? 'SYNC FOLDER'),
             SettingsCard(
               children: [
                 ListTile(
@@ -34,21 +36,23 @@ class SyncSettingsScreen extends ConsumerWidget {
                     color: colorScheme.primary,
                   ),
                   title: Text(
-                    isConfigured ? dirPath : 'Nessuna cartella configurata',
-                    style: TextStyle(
+                    isConfigured
+                        ? dirPath
+                        : (l10n?.syncNoFolder ?? 'No folder configured'),
+                    style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: isConfigured
                           ? FontWeight.w600
                           : FontWeight.normal,
-                      fontSize: 14,
                     ),
                   ),
                   subtitle: Text(
                     isConfigured
-                        ? 'Cartella condivisa attiva per lo scambio dati'
-                        : 'Seleziona una cartella Syncthing, USB o condivisa',
-                    style: TextStyle(
+                        ? (l10n?.syncFolderActive ??
+                              'Shared folder active for data exchange')
+                        : (l10n?.syncFolderSubtitle ??
+                              'Select a Syncthing, USB, or shared folder'),
+                    style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
-                      fontSize: 12,
                     ),
                   ),
                 ),
@@ -63,13 +67,16 @@ class SyncSettingsScreen extends ConsumerWidget {
                         key: const Key('sync_select_folder_button'),
                         icon: const Icon(Icons.folder_open_rounded, size: 18),
                         label: Text(
-                          isConfigured ? 'Cambia cartella' : 'Scegli cartella',
+                          isConfigured
+                              ? (l10n?.syncChangeFolder ?? 'Change folder')
+                              : (l10n?.syncSelectFolder ?? 'Choose folder'),
                         ),
                         onPressed: () async {
                           final picker = ref.read(filePickerServiceProvider);
                           final path = await picker.pickDirectory(
                             dialogTitle:
-                                'Seleziona cartella per Zero-Cloud Sync',
+                                l10n?.syncSelectFolderTitle ??
+                                'Select folder for Zero-Cloud Sync',
                           );
                           if (path != null) {
                             await ref
@@ -82,7 +89,7 @@ class SyncSettingsScreen extends ConsumerWidget {
                         const SizedBox(width: 8),
                         OutlinedButton(
                           key: const Key('sync_remove_folder_button'),
-                          child: const Text('Rimuovi'),
+                          child: Text(l10n?.syncRemoveFolder ?? 'Remove'),
                           onPressed: () async {
                             await ref
                                 .read(syncDirectoryPathProvider.notifier)
@@ -99,17 +106,17 @@ class SyncSettingsScreen extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Text(
-                'Funziona con Syncthing, chiavette USB, Nextcloud, WebDAV o cartelle di rete (SMB). '
-                'Ogni dispositivo scrive esclusivamente nella propria casella; zero server e zero lock di database.',
-                style: TextStyle(
+                l10n?.syncInfoText ??
+                    'Works with Syncthing, USB drives, Nextcloud, WebDAV, or network folders (SMB). '
+                        'Each device writes exclusively to its own mailbox; zero servers and zero database locks.',
+                style: theme.textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
-                  fontSize: 12,
                 ),
               ),
             ),
             const SizedBox(height: 24),
             if (isConfigured) ...[
-              const SectionHeader(title: 'STATO SINCRONIZZAZIONE'),
+              SectionHeader(title: l10n?.syncStatusSection ?? 'SYNC STATUS'),
               SettingsCard(
                 children: [
                   ListTile(
@@ -125,20 +132,25 @@ class SyncSettingsScreen extends ConsumerWidget {
                     ),
                     title: Text(
                       syncState.isSyncing
-                          ? 'Sincronizzazione in corso...'
+                          ? (l10n?.syncInProgress ?? 'Syncing...')
                           : (syncState.lastSyncAt != null
-                                ? 'Ultimo sync: ${_formatDate(syncState.lastSyncAt!)}'
-                                : 'Mai sincronizzato'),
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                                ? (l10n?.syncLastSync(
+                                        _formatDate(syncState.lastSyncAt!),
+                                      ) ??
+                                      'Last sync: ${_formatDate(syncState.lastSyncAt!)}')
+                                : (l10n?.syncNeverSynced ?? 'Never synced')),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     subtitle: Text(
                       syncState.lastError ??
-                          'Eventi acquisiti: ${syncState.lastPulledCount}',
-                      style: TextStyle(
+                          (l10n?.syncEventsPulled(syncState.lastPulledCount) ??
+                              'Events pulled: ${syncState.lastPulledCount}'),
+                      style: theme.textTheme.bodySmall?.copyWith(
                         color: syncState.lastError != null
                             ? colorScheme.error
                             : colorScheme.onSurfaceVariant,
-                        fontSize: 12,
                       ),
                     ),
                   ),
@@ -162,8 +174,8 @@ class SyncSettingsScreen extends ConsumerWidget {
                             : const Icon(Icons.sync_rounded),
                         label: Text(
                           syncState.isSyncing
-                              ? 'Sincronizzazione...'
-                              : 'Sincronizza ora',
+                              ? (l10n?.syncInProgress ?? 'Syncing...')
+                              : (l10n?.syncNowButton ?? 'Sync now'),
                         ),
                         onPressed: syncState.isSyncing
                             ? null
@@ -176,8 +188,14 @@ class SyncSettingsScreen extends ConsumerWidget {
                                     SnackBar(
                                       content: Text(
                                         summary.success
-                                            ? 'Sincronizzazione completata: ${summary.eventsPulled} eventi incorporati.'
-                                            : 'Errore di sincronizzazione: ${summary.errorMessage}',
+                                            ? (l10n?.syncCompleteSnackbar(
+                                                    summary.eventsPulled,
+                                                  ) ??
+                                                  'Sync complete: ${summary.eventsPulled} events incorporated.')
+                                            : (l10n?.syncErrorSnackbar(
+                                                    summary.errorMessage ?? '',
+                                                  ) ??
+                                                  'Sync error: ${summary.errorMessage}'),
                                       ),
                                     ),
                                   );

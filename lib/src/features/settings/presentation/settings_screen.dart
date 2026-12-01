@@ -116,8 +116,9 @@ class SettingsScreen extends ConsumerWidget {
                   key: const Key('setting_sync_tile'),
                   icon: Icons.sync_rounded,
                   iconColor: colorScheme.primary,
-                  title: 'Zero-Cloud Sync',
-                  subtitle: 'Syncthing, shared folder, USB',
+                  title: l10n?.syncTitle ?? 'Zero-Cloud Sync',
+                  subtitle:
+                      l10n?.syncSubtitle ?? 'Syncthing, shared folder, USB',
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(

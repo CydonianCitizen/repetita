@@ -44,6 +44,7 @@ class WhiteboardCanvas extends ConsumerWidget {
                 onPanUpdate: (details) =>
                     notifier.addPoint(details.localPosition),
                 onPanEnd: (_) => notifier.endStroke(),
+                onPanCancel: notifier.endStroke,
                 child: CustomPaint(
                   painter: WhiteboardPainter(
                     strokes: whiteboard.strokes,
@@ -88,25 +89,34 @@ class WhiteboardCanvas extends ConsumerWidget {
                             final isSelected =
                                 whiteboard.selectedColor.toARGB32() ==
                                 color.toARGB32();
-                            return GestureDetector(
-                              key: Key(
-                                'whiteboard_color_${color.toARGB32().toRadixString(16)}',
-                              ),
-                              onTap: () => notifier.setColor(color),
-                              child: Container(
-                                margin: const EdgeInsets.symmetric(
-                                  horizontal: 4,
+                            return Semantics(
+                              button: true,
+                              selected: isSelected,
+                              label: 'Ink color #${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}',
+                              child: GestureDetector(
+                                key: Key(
+                                  'whiteboard_color_${color.toARGB32().toRadixString(16)}',
                                 ),
-                                width: 22,
-                                height: 22,
-                                decoration: BoxDecoration(
-                                  color: color,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? theme.colorScheme.onSurface
-                                        : Colors.transparent,
-                                    width: 2,
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => notifier.setColor(color),
+                                child: SizedBox(
+                                  width: 44,
+                                  height: 44,
+                                  child: Center(
+                                    child: Container(
+                                      width: 24,
+                                      height: 24,
+                                      decoration: BoxDecoration(
+                                        color: color,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: isSelected
+                                              ? theme.colorScheme.onSurface
+                                              : Colors.transparent,
+                                          width: 2,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),

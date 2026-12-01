@@ -2395,6 +2395,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Speech rate'**
   String get ttsSpeechRate;
+
+  /// No description provided for @syncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Zero-Cloud Sync'**
+  String get syncTitle;
+
+  /// No description provided for @syncSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncthing, shared folder, USB'**
+  String get syncSubtitle;
+
+  /// No description provided for @syncFolderSection.
+  ///
+  /// In en, this message translates to:
+  /// **'SYNC FOLDER'**
+  String get syncFolderSection;
+
+  /// No description provided for @syncNoFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'No folder configured'**
+  String get syncNoFolder;
+
+  /// No description provided for @syncFolderActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared folder active for data exchange'**
+  String get syncFolderActive;
+
+  /// No description provided for @syncFolderSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a Syncthing, USB, or shared folder'**
+  String get syncFolderSubtitle;
+
+  /// No description provided for @syncSelectFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose folder'**
+  String get syncSelectFolder;
+
+  /// No description provided for @syncChangeFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Change folder'**
+  String get syncChangeFolder;
+
+  /// No description provided for @syncSelectFolderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select folder for Zero-Cloud Sync'**
+  String get syncSelectFolderTitle;
+
+  /// No description provided for @syncRemoveFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get syncRemoveFolder;
+
+  /// No description provided for @syncInfoText.
+  ///
+  /// In en, this message translates to:
+  /// **'Works with Syncthing, USB drives, Nextcloud, WebDAV, or network folders (SMB). Each device writes exclusively to its own mailbox; zero servers and zero database locks.'**
+  String get syncInfoText;
+
+  /// No description provided for @syncStatusSection.
+  ///
+  /// In en, this message translates to:
+  /// **'SYNC STATUS'**
+  String get syncStatusSection;
+
+  /// No description provided for @syncInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing...'**
+  String get syncInProgress;
+
+  /// No description provided for @syncLastSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Last sync: {date}'**
+  String syncLastSync(String date);
+
+  /// No description provided for @syncNeverSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Never synced'**
+  String get syncNeverSynced;
+
+  /// No description provided for @syncEventsPulled.
+  ///
+  /// In en, this message translates to:
+  /// **'Events pulled: {count}'**
+  String syncEventsPulled(int count);
+
+  /// No description provided for @syncNowButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get syncNowButton;
+
+  /// No description provided for @syncCompleteSnackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync complete: {count} events incorporated.'**
+  String syncCompleteSnackbar(int count);
+
+  /// No description provided for @syncErrorSnackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync error: {error}'**
+  String syncErrorSnackbar(String error);
+
+  /// No description provided for @cardInfoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Card Info'**
+  String get cardInfoTitle;
+
+  /// No description provided for @cardInfoNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get cardInfoNever;
+
+  /// No description provided for @cardInfoNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note #{id}'**
+  String cardInfoNote(int id);
+
+  /// No description provided for @cardInfoStability.
+  ///
+  /// In en, this message translates to:
+  /// **'Stability'**
+  String get cardInfoStability;
+
+  /// No description provided for @cardInfoDifficulty.
+  ///
+  /// In en, this message translates to:
+  /// **'Difficulty'**
+  String get cardInfoDifficulty;
+
+  /// No description provided for @cardInfoReps.
+  ///
+  /// In en, this message translates to:
+  /// **'Reps'**
+  String get cardInfoReps;
+
+  /// No description provided for @cardInfoLapses.
+  ///
+  /// In en, this message translates to:
+  /// **'Lapses'**
+  String get cardInfoLapses;
+
+  /// No description provided for @cardInfoRetentionCurve.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory Retention Curve'**
+  String get cardInfoRetentionCurve;
+
+  /// No description provided for @cardInfoCurrentRecall.
+  ///
+  /// In en, this message translates to:
+  /// **'Current recall probability: {percent}%'**
+  String cardInfoCurrentRecall(int percent);
+
+  /// No description provided for @cardInfoTargetDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Retention drops to 90% at day {day}'**
+  String cardInfoTargetDay(String day);
+
+  /// No description provided for @cardInfoDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Due: {date}'**
+  String cardInfoDue(String date);
+
+  /// No description provided for @cardInfoLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last: {date}'**
+  String cardInfoLast(String date);
+
+  /// No description provided for @filterAllFlags.
+  ///
+  /// In en, this message translates to:
+  /// **'All Flags'**
+  String get filterAllFlags;
+
+  /// No description provided for @resetFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset filters'**
+  String get resetFilters;
 }
 
 class _AppLocalizationsDelegate

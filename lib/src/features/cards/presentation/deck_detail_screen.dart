@@ -2,12 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/algorithms/cloze/cloze_parser.dart';
 import '../../../core/database/app_database.dart' show Deck, Tag;
 import '../../../core/database/app_database.dart' as db show Card;
 import '../../../core/database/database_provider.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../../core/theme/card_state_colors.dart';
 import '../../../core/utils/clock_provider.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../backup_transfer/presentation/controllers/backup_controller.dart';
@@ -18,9 +16,9 @@ import '../../study_session/presentation/widgets/custom_study_dialog.dart';
 import '../../tags/presentation/controllers/tags_controller.dart';
 import '../domain/card_extensions.dart';
 import 'card_editor_screen.dart';
-import 'dialogs/card_info_dialog.dart';
 import 'controllers/card_list_controller.dart';
 import 'widgets/card_flag_color.dart';
+import 'widgets/deck_card_tile.dart';
 
 class DeckDetailScreen extends ConsumerStatefulWidget {
   const DeckDetailScreen({super.key, required this.deck});
@@ -214,560 +212,6 @@ class _DeckDetailScreenState extends ConsumerState<DeckDetailScreen> {
   }
 }
 
-class _CardTile extends StatelessWidget {
-  const _CardTile({
-    super.key,
-    required this.card,
-    this.tags = const [],
-    required this.now,
-    required this.onEdit,
-    required this.onDelete,
-    required this.onToggleSuspend,
-    required this.onToggleBury,
-    required this.onSetDueDate,
-    required this.onResetProgress,
-    required this.onDuplicate,
-    required this.onSetFlag,
-  });
-
-  final db.Card card;
-  final List<Tag> tags;
-  final DateTime now;
-  final VoidCallback onEdit;
-  final Future<void> Function() onDelete;
-  final Future<void> Function() onToggleSuspend;
-  final Future<void> Function() onToggleBury;
-  final Future<void> Function(DateTime newDue) onSetDueDate;
-  final Future<void> Function() onResetProgress;
-  final Future<void> Function() onDuplicate;
-  final Future<void> Function(int flag) onSetFlag;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final l10n = AppLocalizations.of(context);
-
-    return Dismissible(
-      key: ValueKey('dismiss_${card.id}'),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        color: scheme.error,
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
-        child: Icon(Icons.delete, color: scheme.onError),
-      ),
-      confirmDismiss: (direction) async {
-        return await showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: Text(l10n?.delete ?? 'Delete'),
-                content: Text(
-                  l10n?.deleteCardConfirmation ??
-                      'Are you sure you want to delete this card?',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(false),
-                    child: Text(l10n?.cancel ?? 'Cancel'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.of(ctx).pop(true),
-                    child: Text(l10n?.delete ?? 'Delete'),
-                  ),
-                ],
-              ),
-            ) ??
-            false;
-      },
-      onDismissed: (_) async => await onDelete(),
-      child: Card(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        elevation: 0,
-        color: scheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onEdit,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        card.isCloze
-                            ? ClozeParser.renderClozePrompt(
-                                card.front,
-                                activeIndex: card.activeClozeIndex,
-                              )
-                            : card.front,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (card.isCloze)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: scheme.primaryContainer.withValues(
-                                alpha: 0.8,
-                              ),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              l10n?.clozeBadge(card.activeClozeIndex) ??
-                                  'Cloze c${card.activeClozeIndex}',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: scheme.onPrimaryContainer,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        if (card.isSuspended)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: scheme.errorContainer,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              l10n?.suspendedBadge ?? 'Suspended',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: scheme.onErrorContainer,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        if (card.isBuried(now))
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: scheme.tertiaryContainer,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              l10n?.buriedBadge ?? 'Buried',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: scheme.onTertiaryContainer,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        if (card.flag > 0)
-                          Icon(
-                            Icons.flag_rounded,
-                            size: 16,
-                            color: getCardFlagColor(card.flag),
-                          ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: scheme
-                                .cardStateColor(card.state)
-                                .withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            cardStateName(card.state, l10n),
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.cardStateColor(card.state),
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    PopupMenuButton<String>(
-                      icon: Icon(
-                        Icons.more_vert,
-                        size: 20,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      onSelected: (value) async {
-                        if (value == 'info') {
-                          if (!context.mounted) return;
-                          await showDialog<void>(
-                            context: context,
-                            builder: (ctx) => CardInfoDialog(card: card),
-                          );
-                          return;
-                        }
-                        if (value == 'edit') onEdit();
-                        if (value == 'setDueDate') {
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: card.due,
-                            firstDate: now.subtract(const Duration(days: 365)),
-                            lastDate: now.add(const Duration(days: 3650)),
-                          );
-                          if (picked != null) {
-                            await onSetDueDate(picked);
-                          }
-                        }
-                        if (value == 'resetProgress') {
-                          if (!context.mounted) return;
-                          final confirmed = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: Text(
-                                l10n?.resetProgress ?? 'Reset Progress',
-                              ),
-                              content: Text(
-                                l10n?.resetProgressConfirmation ?? 'Are you sure you want to reset this card\'s SRS progress? It will become a new card, but review logs are kept.',
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.of(ctx).pop(false),
-                                  child: Text(l10n?.cancel ?? 'Cancel'),
-                                ),
-                                FilledButton(
-                                  onPressed: () => Navigator.of(ctx).pop(true),
-                                  child: Text(l10n?.resetProgress ?? 'Reset'),
-                                ),
-                              ],
-                            ),
-                          );
-                          if (confirmed == true) {
-                            await onResetProgress();
-                          }
-                        }
-
-                        if (value == 'duplicate') await onDuplicate();
-                        if (value == 'flag') {
-                          if (!context.mounted) return;
-                          final chosen = await showDialog<int>(
-                            context: context,
-                            builder: (ctx) => SimpleDialog(
-                              title: Text(l10n?.flag ?? 'Flag'),
-                              children: [
-                                SimpleDialogOption(
-                                  onPressed: () => Navigator.of(ctx).pop(0),
-                                  child: Row(
-                                    children: [
-                                      const Icon(Icons.outlined_flag, size: 20),
-                                      const SizedBox(width: 12),
-                                      Text(l10n?.flagNone ?? 'No Flag'),
-                                    ],
-                                  ),
-                                ),
-                                SimpleDialogOption(
-                                  onPressed: () => Navigator.of(ctx).pop(1),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.flag,
-                                        size: 20,
-                                        color: Colors.red,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Text(l10n?.flagRed ?? 'Red Flag'),
-                                    ],
-                                  ),
-                                ),
-                                SimpleDialogOption(
-                                  onPressed: () => Navigator.of(ctx).pop(2),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.flag,
-                                        size: 20,
-                                        color: Colors.orange,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Text(l10n?.flagOrange ?? 'Orange Flag'),
-                                    ],
-                                  ),
-                                ),
-                                SimpleDialogOption(
-                                  onPressed: () => Navigator.of(ctx).pop(3),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.flag,
-                                        size: 20,
-                                        color: Colors.green,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Text(l10n?.flagGreen ?? 'Green Flag'),
-                                    ],
-                                  ),
-                                ),
-                                SimpleDialogOption(
-                                  onPressed: () => Navigator.of(ctx).pop(4),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.flag,
-                                        size: 20,
-                                        color: Colors.blue,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Text(l10n?.flagBlue ?? 'Blue Flag'),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                          if (chosen != null) {
-                            await onSetFlag(chosen);
-                          }
-                        }
-                        if (value == 'suspend') await onToggleSuspend();
-                        if (value == 'bury') await onToggleBury();
-                        if (value == 'delete') await onDelete();
-                      },
-                      itemBuilder: (context) {
-                        final itemL10n = AppLocalizations.of(context);
-                        final isBuried = card.isBuried(now);
-                        return [
-                          const PopupMenuItem(
-                            value: 'info',
-                            child: Row(
-                              children: [
-                                Icon(Icons.analytics_outlined, size: 18),
-                                SizedBox(width: 8),
-                                Text('Card Info'),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'edit',
-                            child: Row(
-                              children: [
-                                const Icon(Icons.edit_outlined, size: 18),
-                                const SizedBox(width: 8),
-                                Text(itemL10n?.edit ?? 'Edit'),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'setDueDate',
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.calendar_today_outlined,
-                                  size: 18,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(itemL10n?.setDueDate ?? 'Set Due Date'),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'resetProgress',
-                            child: Row(
-                              children: [
-                                const Icon(Icons.restart_alt_rounded, size: 18),
-                                const SizedBox(width: 8),
-                                Text(
-                                  itemL10n?.resetProgress ?? 'Reset Progress',
-                                ),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'duplicate',
-                            child: Row(
-                              children: [
-                                const Icon(Icons.copy_rounded, size: 18),
-                                const SizedBox(width: 8),
-                                Text(
-                                  itemL10n?.duplicateCard ?? 'Duplicate Card',
-                                ),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'flag',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  card.flag > 0
-                                      ? Icons.flag
-                                      : Icons.outlined_flag,
-                                  size: 18,
-                                  color: card.flag > 0
-                                      ? getCardFlagColor(card.flag)
-                                      : null,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(itemL10n?.flag ?? 'Flag'),
-                              ],
-                            ),
-                          ),
-                          const PopupMenuDivider(),
-
-                          PopupMenuItem(
-                            value: 'suspend',
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.pause_circle_outline,
-                                  size: 18,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  card.isSuspended
-                                      ? (itemL10n?.unsuspendCard ??
-                                            'Unsuspend Card')
-                                      : (itemL10n?.suspendCard ??
-                                            'Suspend Card'),
-                                ),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'bury',
-                            child: Row(
-                              children: [
-                                const Icon(Icons.alarm_off, size: 18),
-                                const SizedBox(width: 8),
-                                Text(
-                                  isBuried
-                                      ? (itemL10n?.unburyCard ?? 'Unbury Card')
-                                      : (itemL10n?.buryCard ?? 'Bury Card'),
-                                ),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'delete',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.delete_outline,
-                                  size: 18,
-                                  color: scheme.error,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  itemL10n?.delete ?? 'Delete',
-                                  style: TextStyle(color: scheme.error),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ];
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  card.back,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (tags.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: tags.map((tag) {
-                      final tagColor = tag.color != 0
-                          ? Color(tag.color)
-                          : scheme.secondary;
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: tagColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(
-                            color: tagColor.withValues(alpha: 0.4),
-                            width: 0.8,
-                          ),
-                        ),
-                        child: Text(
-                          '#${tag.name}',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: tagColor,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    if (card.state == 0)
-                      Text(
-                        l10n?.newCardUnreviewed ?? 'New card • Unreviewed',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: scheme.outline,
-                        ),
-                      )
-                    else ...[
-                      Text(
-                        'S: ${card.stability.toStringAsFixed(1)}d',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: scheme.primary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'D: ${card.difficulty.toStringAsFixed(1)}',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: scheme.secondary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Reps: ${card.reps}',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: scheme.outline,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _DeckStudyHeader extends StatelessWidget {
   const _DeckStudyHeader({
     required this.deck,
@@ -936,8 +380,6 @@ class _DeckCardsSection extends ConsumerWidget {
                 key: const Key('search_cards_button'),
                 icon: const Icon(Icons.search, size: 20),
                 tooltip: l10n?.search ?? 'Search',
-                constraints: const BoxConstraints(minWidth: 40, minHeight: 36),
-                padding: EdgeInsets.zero,
                 onPressed: () => searchFocusNode.requestFocus(),
               ),
               suffixIcon: searchQuery.isNotEmpty
@@ -945,11 +387,6 @@ class _DeckCardsSection extends ConsumerWidget {
                       key: const Key('clear_search_button'),
                       icon: const Icon(Icons.clear, size: 20),
                       tooltip: l10n?.clearSearch ?? 'Clear search',
-                      constraints: const BoxConstraints(
-                        minWidth: 40,
-                        minHeight: 36,
-                      ),
-                      padding: EdgeInsets.zero,
                       onPressed: () {
                         searchController.clear();
                         ref.read(deckCardSearchQueryProvider.notifier).clear();
@@ -1045,70 +482,24 @@ class _DeckCardsSection extends ConsumerWidget {
                   ),
                 ),
 
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    avatar: const Icon(Icons.flag, size: 16, color: Colors.red),
-                    label: Text(l10n?.flagRed ?? 'Red'),
-                    selected: selectedFlag == 1,
-                    onSelected: (selected) {
-                      ref
-                          .read(deckCardFlagFilterProvider.notifier)
-                          .setFilter(selected ? 1 : null);
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    avatar: const Icon(
-                      Icons.flag,
-                      size: 16,
-                      color: Colors.orange,
+                for (final flagId in cardFlagIds)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      avatar: Icon(
+                        Icons.flag,
+                        size: 16,
+                        color: getCardFlagColor(flagId),
+                      ),
+                      label: Text(getCardFlagLabel(flagId, l10n, short: true)),
+                      selected: selectedFlag == flagId,
+                      onSelected: (selected) {
+                        ref
+                            .read(deckCardFlagFilterProvider.notifier)
+                            .setFilter(selected ? flagId : null);
+                      },
                     ),
-                    label: Text(l10n?.flagOrange ?? 'Orange'),
-                    selected: selectedFlag == 2,
-                    onSelected: (selected) {
-                      ref
-                          .read(deckCardFlagFilterProvider.notifier)
-                          .setFilter(selected ? 2 : null);
-                    },
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    avatar: const Icon(
-                      Icons.flag,
-                      size: 16,
-                      color: Colors.green,
-                    ),
-                    label: Text(l10n?.flagGreen ?? 'Green'),
-                    selected: selectedFlag == 3,
-                    onSelected: (selected) {
-                      ref
-                          .read(deckCardFlagFilterProvider.notifier)
-                          .setFilter(selected ? 3 : null);
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    avatar: const Icon(
-                      Icons.flag,
-                      size: 16,
-                      color: Colors.blue,
-                    ),
-                    label: Text(l10n?.flagBlue ?? 'Blue'),
-                    selected: selectedFlag == 4,
-                    onSelected: (selected) {
-                      ref
-                          .read(deckCardFlagFilterProvider.notifier)
-                          .setFilter(selected ? 4 : null);
-                    },
-                  ),
-                ),
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: FilterChip(
@@ -1243,7 +634,7 @@ class _DeckCardsSection extends ConsumerWidget {
                     final card = displayedCards[index];
                     final cardTags =
                         cardTagsMap[card.id] ?? const <Tag>[];
-                    return _CardTile(
+                    return DeckCardTile(
                       key: ValueKey(card.id),
                       card: card,
                       tags: cardTags,

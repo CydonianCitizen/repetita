@@ -144,8 +144,6 @@ class DeckListTile extends StatelessWidget {
                                   size: 20,
                                 ),
                                 onPressed: onToggleCollapse,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
                               ),
                               const SizedBox(width: 4),
                             ],

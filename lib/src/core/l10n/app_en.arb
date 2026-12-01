@@ -679,5 +679,101 @@
   "ttsStop": "Stop TTS",
   "autoTts": "Offline Text-to-Speech",
   "autoTtsSubtitle": "Read card text aloud automatically if no audio is attached",
-  "ttsSpeechRate": "Speech rate"
+  "ttsSpeechRate": "Speech rate",
+  "syncTitle": "Zero-Cloud Sync",
+  "syncSubtitle": "Syncthing, shared folder, USB",
+  "syncFolderSection": "SYNC FOLDER",
+  "syncNoFolder": "No folder configured",
+  "syncFolderActive": "Shared folder active for data exchange",
+  "syncFolderSubtitle": "Select a Syncthing, USB, or shared folder",
+  "syncSelectFolder": "Choose folder",
+  "syncChangeFolder": "Change folder",
+  "syncSelectFolderTitle": "Select folder for Zero-Cloud Sync",
+  "syncRemoveFolder": "Remove",
+  "syncInfoText": "Works with Syncthing, USB drives, Nextcloud, WebDAV, or network folders (SMB). Each device writes exclusively to its own mailbox; zero servers and zero database locks.",
+  "syncStatusSection": "SYNC STATUS",
+  "syncInProgress": "Syncing...",
+  "syncLastSync": "Last sync: {date}",
+  "@syncLastSync": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "syncNeverSynced": "Never synced",
+  "syncEventsPulled": "Events pulled: {count}",
+  "@syncEventsPulled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncNowButton": "Sync now",
+  "syncCompleteSnackbar": "Sync complete: {count} events incorporated.",
+  "@syncCompleteSnackbar": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncErrorSnackbar": "Sync error: {error}",
+  "@syncErrorSnackbar": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "cardInfoTitle": "Card Info",
+  "cardInfoNever": "Never",
+  "cardInfoNote": "Note #{id}",
+  "@cardInfoNote": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "cardInfoStability": "Stability",
+  "cardInfoDifficulty": "Difficulty",
+  "cardInfoReps": "Reps",
+  "cardInfoLapses": "Lapses",
+  "cardInfoRetentionCurve": "Memory Retention Curve",
+  "cardInfoCurrentRecall": "Current recall probability: {percent}%",
+  "@cardInfoCurrentRecall": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "cardInfoTargetDay": "Retention drops to 90% at day {day}",
+  "@cardInfoTargetDay": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "cardInfoDue": "Due: {date}",
+  "@cardInfoDue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cardInfoLast": "Last: {date}",
+  "@cardInfoLast": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "filterAllFlags": "All Flags",
+  "resetFilters": "Reset filters"
 }

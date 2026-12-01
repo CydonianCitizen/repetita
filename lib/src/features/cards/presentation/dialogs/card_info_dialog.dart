@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/algorithms/fsrs/stability_curve_calculator.dart';
 import '../../../../core/database/app_database.dart' as db show Card;
+import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../core/theme/card_state_colors.dart';
 import '../widgets/card_flag_color.dart';
 import '../widgets/retrievability_curve_painter.dart';
@@ -19,6 +20,7 @@ class CardInfoDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
     final now = DateTime.now().toUtc();
 
     final stability = card.stability;
@@ -47,9 +49,9 @@ class CardInfoDialog extends StatelessWidget {
     final dueDateStr = dateFormat.format(card.due.toLocal());
     final lastReviewStr = card.lastReview != null
         ? dateFormat.format(card.lastReview!.toLocal())
-        : 'Never';
+        : (l10n?.cardInfoNever ?? 'Never');
 
-    final stateName = cardStateName(card.state, null);
+    final stateName = cardStateName(card.state, l10n);
     final stateColor = colorScheme.cardStateColor(card.state);
 
     return AlertDialog(
@@ -78,7 +80,7 @@ class CardInfoDialog extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Card Info',
+                  l10n?.cardInfoTitle ?? 'Card Info',
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -121,8 +123,7 @@ class CardInfoDialog extends StatelessWidget {
                     side: BorderSide.none,
                     label: Text(
                       stateName,
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: stateColor,
                       ),
@@ -131,14 +132,13 @@ class CardInfoDialog extends StatelessWidget {
                   if (card.isSuspended)
                     Chip(
                       visualDensity: VisualDensity.compact,
-                      backgroundColor: Colors.amber.withValues(alpha: 0.15),
+                      backgroundColor: colorScheme.tertiaryContainer,
                       side: BorderSide.none,
-                      label: const Text(
-                        'Suspended',
-                        style: TextStyle(
-                          fontSize: 12,
+                      label: Text(
+                        l10n?.suspendedBadge ?? 'Suspended',
+                        style: theme.textTheme.labelMedium?.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: Colors.amber,
+                          color: colorScheme.onTertiaryContainer,
                         ),
                       ),
                     ),
@@ -148,9 +148,9 @@ class CardInfoDialog extends StatelessWidget {
                       backgroundColor: colorScheme.secondaryContainer,
                       side: BorderSide.none,
                       label: Text(
-                        'Note #${card.noteId}',
-                        style: TextStyle(
-                          fontSize: 12,
+                        l10n?.cardInfoNote(card.noteId!) ??
+                            'Note #${card.noteId}',
+                        style: theme.textTheme.labelMedium?.copyWith(
                           color: colorScheme.onSecondaryContainer,
                         ),
                       ),
@@ -171,28 +171,28 @@ class CardInfoDialog extends StatelessWidget {
                     Expanded(
                       child: _buildMetricItem(
                         context,
-                        label: 'Stability',
+                        label: l10n?.cardInfoStability ?? 'Stability',
                         value: '${stability.toStringAsFixed(1)} d',
                       ),
                     ),
                     Expanded(
                       child: _buildMetricItem(
                         context,
-                        label: 'Difficulty',
+                        label: l10n?.cardInfoDifficulty ?? 'Difficulty',
                         value: '${difficulty.toStringAsFixed(1)} / 10',
                       ),
                     ),
                     Expanded(
                       child: _buildMetricItem(
                         context,
-                        label: 'Reps',
+                        label: l10n?.cardInfoReps ?? 'Reps',
                         value: '${card.reps}',
                       ),
                     ),
                     Expanded(
                       child: _buildMetricItem(
                         context,
-                        label: 'Lapses',
+                        label: l10n?.cardInfoLapses ?? 'Lapses',
                         value: '${card.lapses}',
                       ),
                     ),
@@ -201,7 +201,7 @@ class CardInfoDialog extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                'Memory Retention Curve',
+                l10n?.cardInfoRetentionCurve ?? 'Memory Retention Curve',
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -209,8 +209,12 @@ class CardInfoDialog extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 currentR != null
-                    ? 'Current recall probability: ${(currentR * 100).round()}%'
-                    : 'Retention drops to 90% at day ${stability.toStringAsFixed(1)}',
+                    ? (l10n?.cardInfoCurrentRecall(
+                            (currentR * 100).round(),
+                          ) ??
+                          'Current recall probability: ${(currentR * 100).round()}%')
+                    : (l10n?.cardInfoTargetDay(stability.toStringAsFixed(1)) ??
+                          'Retention drops to 90% at day ${stability.toStringAsFixed(1)}'),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
@@ -232,7 +236,7 @@ class CardInfoDialog extends StatelessWidget {
                   painter: RetrievabilityCurvePainter(
                     points: curvePoints,
                     curveColor: colorScheme.primary,
-                    thresholdColor: Colors.orange,
+                    thresholdColor: colorScheme.tertiary,
                     gridColor: colorScheme.outlineVariant,
                     currentElapsedDays: elapsedDays,
                     currentR: currentR,
@@ -244,7 +248,7 @@ class CardInfoDialog extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'Due: $dueDateStr',
+                      l10n?.cardInfoDue(dueDateStr) ?? 'Due: $dueDateStr',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -254,7 +258,8 @@ class CardInfoDialog extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Last: $lastReviewStr',
+                      l10n?.cardInfoLast(lastReviewStr) ??
+                          'Last: $lastReviewStr',
                       textAlign: TextAlign.end,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
@@ -271,7 +276,7 @@ class CardInfoDialog extends StatelessWidget {
       actions: [
         FilledButton.tonal(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Close'),
+          child: Text(l10n?.close ?? 'Close'),
         ),
       ],
     );
@@ -289,9 +294,8 @@ class CardInfoDialog extends StatelessWidget {
       children: [
         Text(
           label,
-          style: theme.textTheme.bodySmall?.copyWith(
+          style: theme.textTheme.labelSmall?.copyWith(
             color: colorScheme.onSurfaceVariant,
-            fontSize: 11,
           ),
         ),
         const SizedBox(height: 2),

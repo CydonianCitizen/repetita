@@ -1348,4 +1348,124 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get ttsSpeechRate => 'Velocità di lettura';
+
+  @override
+  String get syncTitle => 'Zero-Cloud Sync';
+
+  @override
+  String get syncSubtitle => 'Syncthing, cartella condivisa, USB';
+
+  @override
+  String get syncFolderSection => 'CARTELLA DI SINCRONIZZAZIONE';
+
+  @override
+  String get syncNoFolder => 'Nessuna cartella configurata';
+
+  @override
+  String get syncFolderActive =>
+      'Cartella condivisa attiva per lo scambio dati';
+
+  @override
+  String get syncFolderSubtitle =>
+      'Seleziona una cartella Syncthing, USB o condivisa';
+
+  @override
+  String get syncSelectFolder => 'Scegli cartella';
+
+  @override
+  String get syncChangeFolder => 'Cambia cartella';
+
+  @override
+  String get syncSelectFolderTitle => 'Seleziona cartella per Zero-Cloud Sync';
+
+  @override
+  String get syncRemoveFolder => 'Rimuovi';
+
+  @override
+  String get syncInfoText =>
+      'Funziona con Syncthing, chiavette USB, Nextcloud, WebDAV o cartelle di rete (SMB). Ogni dispositivo scrive esclusivamente nella propria casella; zero server e zero lock di database.';
+
+  @override
+  String get syncStatusSection => 'STATO SINCRONIZZAZIONE';
+
+  @override
+  String get syncInProgress => 'Sincronizzazione in corso...';
+
+  @override
+  String syncLastSync(String date) {
+    return 'Ultimo sync: $date';
+  }
+
+  @override
+  String get syncNeverSynced => 'Mai sincronizzato';
+
+  @override
+  String syncEventsPulled(int count) {
+    return 'Eventi acquisiti: $count';
+  }
+
+  @override
+  String get syncNowButton => 'Sincronizza ora';
+
+  @override
+  String syncCompleteSnackbar(int count) {
+    return 'Sincronizzazione completata: $count eventi incorporati.';
+  }
+
+  @override
+  String syncErrorSnackbar(String error) {
+    return 'Errore di sincronizzazione: $error';
+  }
+
+  @override
+  String get cardInfoTitle => 'Info Carta';
+
+  @override
+  String get cardInfoNever => 'Mai';
+
+  @override
+  String cardInfoNote(int id) {
+    return 'Nota #$id';
+  }
+
+  @override
+  String get cardInfoStability => 'Stabilità';
+
+  @override
+  String get cardInfoDifficulty => 'Difficoltà';
+
+  @override
+  String get cardInfoReps => 'Ripetizioni';
+
+  @override
+  String get cardInfoLapses => 'Dimenticanze';
+
+  @override
+  String get cardInfoRetentionCurve => 'Curva di Ritenzione';
+
+  @override
+  String cardInfoCurrentRecall(int percent) {
+    return 'Probabilità di richiamo attuale: $percent%';
+  }
+
+  @override
+  String cardInfoTargetDay(String day) {
+    return 'La ritenzione scende al 90% al giorno $day';
+  }
+
+  @override
+  String cardInfoDue(String date) {
+    return 'Scadenza: $date';
+  }
+
+  @override
+  String cardInfoLast(String date) {
+    return 'Ultimo: $date';
+  }
+
+  @override
+  String get filterAllFlags => 'Tutti i flag';
+
+  @override
+  String get resetFilters => 'Reimposta filtri';
 }

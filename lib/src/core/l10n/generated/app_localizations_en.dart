@@ -1338,4 +1338,122 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ttsSpeechRate => 'Speech rate';
+
+  @override
+  String get syncTitle => 'Zero-Cloud Sync';
+
+  @override
+  String get syncSubtitle => 'Syncthing, shared folder, USB';
+
+  @override
+  String get syncFolderSection => 'SYNC FOLDER';
+
+  @override
+  String get syncNoFolder => 'No folder configured';
+
+  @override
+  String get syncFolderActive => 'Shared folder active for data exchange';
+
+  @override
+  String get syncFolderSubtitle => 'Select a Syncthing, USB, or shared folder';
+
+  @override
+  String get syncSelectFolder => 'Choose folder';
+
+  @override
+  String get syncChangeFolder => 'Change folder';
+
+  @override
+  String get syncSelectFolderTitle => 'Select folder for Zero-Cloud Sync';
+
+  @override
+  String get syncRemoveFolder => 'Remove';
+
+  @override
+  String get syncInfoText =>
+      'Works with Syncthing, USB drives, Nextcloud, WebDAV, or network folders (SMB). Each device writes exclusively to its own mailbox; zero servers and zero database locks.';
+
+  @override
+  String get syncStatusSection => 'SYNC STATUS';
+
+  @override
+  String get syncInProgress => 'Syncing...';
+
+  @override
+  String syncLastSync(String date) {
+    return 'Last sync: $date';
+  }
+
+  @override
+  String get syncNeverSynced => 'Never synced';
+
+  @override
+  String syncEventsPulled(int count) {
+    return 'Events pulled: $count';
+  }
+
+  @override
+  String get syncNowButton => 'Sync now';
+
+  @override
+  String syncCompleteSnackbar(int count) {
+    return 'Sync complete: $count events incorporated.';
+  }
+
+  @override
+  String syncErrorSnackbar(String error) {
+    return 'Sync error: $error';
+  }
+
+  @override
+  String get cardInfoTitle => 'Card Info';
+
+  @override
+  String get cardInfoNever => 'Never';
+
+  @override
+  String cardInfoNote(int id) {
+    return 'Note #$id';
+  }
+
+  @override
+  String get cardInfoStability => 'Stability';
+
+  @override
+  String get cardInfoDifficulty => 'Difficulty';
+
+  @override
+  String get cardInfoReps => 'Reps';
+
+  @override
+  String get cardInfoLapses => 'Lapses';
+
+  @override
+  String get cardInfoRetentionCurve => 'Memory Retention Curve';
+
+  @override
+  String cardInfoCurrentRecall(int percent) {
+    return 'Current recall probability: $percent%';
+  }
+
+  @override
+  String cardInfoTargetDay(String day) {
+    return 'Retention drops to 90% at day $day';
+  }
+
+  @override
+  String cardInfoDue(String date) {
+    return 'Due: $date';
+  }
+
+  @override
+  String cardInfoLast(String date) {
+    return 'Last: $date';
+  }
+
+  @override
+  String get filterAllFlags => 'All Flags';
+
+  @override
+  String get resetFilters => 'Reset filters';
 }

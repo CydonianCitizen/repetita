@@ -335,6 +335,10 @@ class _ImageOcclusionEditorScreenState
                                       onPanStart: _onPanStart,
                                       onPanUpdate: _onPanUpdate,
                                       onPanEnd: (d) => _onPanEnd(d, canvasSize),
+                                      onPanCancel: () => setState(() {
+                                        _dragStart = null;
+                                        _currentDragRect = null;
+                                      }),
                                       onTapUp: (d) =>
                                           _onTapCanvas(d, canvasSize),
                                       child: CustomPaint(
