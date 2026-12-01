@@ -158,66 +158,77 @@ class AppDatabase extends _$AppDatabase {
   Future<void> _backfillSyncData() async {
     final deviceId = await getOrCreateDeviceId();
 
-    // 1. Decks
     final allDecks = await select(decks).get();
-    for (final d in allDecks) {
-      final gId = SyncIds.uuidV5(deviceId, 'deck_${d.id}');
-      final hlc = Hlc.initial(deviceId, d.updatedAt).pack();
-      await (update(decks)..where((t) => t.id.equals(d.id))).write(
-        DecksCompanion(globalId: Value(gId), updatedHlc: Value(hlc)),
-      );
-    }
-
-    // 2. Cards
     final allCards = await select(cards).get();
-    for (final c in allCards) {
-      final gId = SyncIds.uuidV5(deviceId, 'card_${c.id}');
-      final cHlc = Hlc.initial(deviceId, c.createdAt).pack();
-      final sHlc = Hlc.initial(deviceId, c.lastReview ?? c.createdAt).pack();
-      await (update(cards)..where((t) => t.id.equals(c.id))).write(
-        CardsCompanion(
-          globalId: Value(gId),
-          contentHlc: Value(cHlc),
-          scheduleHlc: Value(sHlc),
-        ),
-      );
-    }
-    await customStatement(
-      "UPDATE cards SET deck_global_id = coalesce((SELECT global_id FROM decks WHERE decks.id = cards.deck_id), '')",
-    );
-
-    // 3. ReviewLogs
     final allLogs = await select(reviewLogs).get();
-    for (final log in allLogs) {
-      final gId = SyncIds.uuidV5(deviceId, 'revlog_${log.id}');
-      await (update(reviewLogs)..where((t) => t.id.equals(log.id))).write(
-        ReviewLogsCompanion(globalId: Value(gId)),
-      );
-    }
-    await customStatement(
-      "UPDATE review_logs SET card_global_id = coalesce((SELECT global_id FROM cards WHERE cards.id = review_logs.card_id), '')",
-    );
-
-    // 4. Tags
     final allTags = await select(tags).get();
-    for (final tag in allTags) {
-      final gId = SyncIds.uuidV5(deviceId, 'tag_${tag.id}');
-      final hlc = Hlc.initial(deviceId, tag.createdAt).pack();
-      await (update(tags)..where((t) => t.id.equals(tag.id))).write(
-        TagsCompanion(globalId: Value(gId), updatedHlc: Value(hlc)),
-      );
-    }
 
-    // 5. CardTags
-    await customStatement(
-      "UPDATE card_tags SET card_global_id = coalesce((SELECT global_id FROM cards WHERE cards.id = card_tags.card_id), '')",
-    );
-    await customStatement(
-      "UPDATE card_tags SET tag_global_id = coalesce((SELECT global_id FROM tags WHERE tags.id = card_tags.tag_id), '')",
-    );
-    await customStatement(
-      "UPDATE card_tags SET updated_hlc = coalesce((SELECT updated_hlc FROM tags WHERE tags.id = card_tags.tag_id), '')",
-    );
+    await transaction(() async {
+      await batch((b) {
+        for (final d in allDecks) {
+          final gId = SyncIds.uuidV5(deviceId, 'deck_${d.id}');
+          final hlc = Hlc.initial(deviceId, d.updatedAt).pack();
+          b.update(
+            decks,
+            DecksCompanion(globalId: Value(gId), updatedHlc: Value(hlc)),
+            where: (t) => t.id.equals(d.id),
+          );
+        }
+
+        for (final c in allCards) {
+          final gId = SyncIds.uuidV5(deviceId, 'card_${c.id}');
+          final cHlc = Hlc.initial(deviceId, c.createdAt).pack();
+          final sHlc = Hlc.initial(
+            deviceId,
+            c.lastReview ?? c.createdAt,
+          ).pack();
+          b.update(
+            cards,
+            CardsCompanion(
+              globalId: Value(gId),
+              contentHlc: Value(cHlc),
+              scheduleHlc: Value(sHlc),
+            ),
+            where: (t) => t.id.equals(c.id),
+          );
+        }
+
+        for (final log in allLogs) {
+          final gId = SyncIds.uuidV5(deviceId, 'revlog_${log.id}');
+          b.update(
+            reviewLogs,
+            ReviewLogsCompanion(globalId: Value(gId)),
+            where: (t) => t.id.equals(log.id),
+          );
+        }
+
+        for (final tag in allTags) {
+          final gId = SyncIds.uuidV5(deviceId, 'tag_${tag.id}');
+          final hlc = Hlc.initial(deviceId, tag.createdAt).pack();
+          b.update(
+            tags,
+            TagsCompanion(globalId: Value(gId), updatedHlc: Value(hlc)),
+            where: (t) => t.id.equals(tag.id),
+          );
+        }
+      });
+
+      await customStatement(
+        "UPDATE cards SET deck_global_id = coalesce((SELECT global_id FROM decks WHERE decks.id = cards.deck_id), '')",
+      );
+      await customStatement(
+        "UPDATE review_logs SET card_global_id = coalesce((SELECT global_id FROM cards WHERE cards.id = review_logs.card_id), '')",
+      );
+      await customStatement(
+        "UPDATE card_tags SET card_global_id = coalesce((SELECT global_id FROM cards WHERE cards.id = card_tags.card_id), '')",
+      );
+      await customStatement(
+        "UPDATE card_tags SET tag_global_id = coalesce((SELECT global_id FROM tags WHERE tags.id = card_tags.tag_id), '')",
+      );
+      await customStatement(
+        "UPDATE card_tags SET updated_hlc = coalesce((SELECT updated_hlc FROM tags WHERE tags.id = card_tags.tag_id), '')",
+      );
+    });
   }
 
   Hlc? _hlc;
