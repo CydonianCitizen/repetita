@@ -1,10 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/database/app_database.dart' show Card;
 import '../../../../core/database/database_provider.dart';
 import '../../../../core/utils/clock_provider.dart';
 import '../../../decks/presentation/controllers/deck_list_controller.dart';
-import '../../data/cards_dao.dart';
-import '../../domain/card_entity.dart';
 
 class CardBrowserFilter {
   const CardBrowserFilter({
@@ -55,7 +54,7 @@ class CardBrowserFilter {
 class CardWithDeckInfo {
   const CardWithDeckInfo({required this.card, required this.deckName});
 
-  final CardEntity card;
+  final Card card;
   final String deckName;
 }
 
@@ -116,7 +115,7 @@ final cardBrowserResultsProvider = StreamProvider<List<CardWithDeckInfo>>(
           (cards) => cards
               .map(
                 (c) => CardWithDeckInfo(
-                  card: c.toEntity(),
+                  card: c,
                   deckName: deckMap[c.deckId] ?? 'Deck #${c.deckId}',
                 ),
               )

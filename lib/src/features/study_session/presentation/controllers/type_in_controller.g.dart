@@ -42,7 +42,7 @@ final class TypeInPracticeControllerProvider
 }
 
 String _$typeInPracticeControllerHash() =>
-    r'49351fd5fa0cde72d305f482df668335ad352e8c';
+    r'ce7c8639691c1d1dd5743061ef5aef75f9694619';
 
 abstract class _$TypeInPracticeController extends $Notifier<bool> {
   bool build();

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/database/app_database.dart';
+import '../../../../core/database/app_database.dart' show Deck;
+import '../../../../core/database/app_database.dart' as db show Card;
 import '../../../../core/l10n/generated/app_localizations.dart';
-import '../../../cards/domain/card_entity.dart';
 import '../../domain/exam_study_planner.dart';
 
 class ExamPlanCard extends StatelessWidget {
@@ -16,7 +16,7 @@ class ExamPlanCard extends StatelessWidget {
   });
 
   final Deck deck;
-  final List<CardEntity> cards;
+  final List<db.Card> cards;
   final DateTime now;
   final VoidCallback onSetExamDate;
   final VoidCallback onClearExamDate;

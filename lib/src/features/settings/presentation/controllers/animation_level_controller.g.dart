@@ -42,7 +42,7 @@ final class AnimationLevelControllerProvider
 }
 
 String _$animationLevelControllerHash() =>
-    r'863f9d57363b56f393c3a01276354e5bfca0193a';
+    r'c1273ca58b6945739cbc6519fcb41d4a32f51ad6';
 
 abstract class _$AnimationLevelController extends $Notifier<AnimationLevel> {
   AnimationLevel build();

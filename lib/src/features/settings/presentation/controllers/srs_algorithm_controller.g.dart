@@ -42,7 +42,7 @@ final class SrsAlgorithmControllerProvider
 }
 
 String _$srsAlgorithmControllerHash() =>
-    r'cbcf8fbec80bbcc8c1c68fb2497cc6dcdd7fc63a';
+    r'4d5f69400fa1d0a4cd4b740061cc0a8b6ef2510f';
 
 abstract class _$SrsAlgorithmController extends $Notifier<SrsAlgorithm> {
   SrsAlgorithm build();

@@ -5,8 +5,7 @@ import '../../../../core/utils/clock_provider.dart';
 import '../../../../core/algorithms/fsrs/models/fsrs_models.dart';
 import '../../../../core/database/app_database.dart' show Card;
 import '../../../../core/database/database_provider.dart';
-import '../../../cards/data/cards_dao.dart';
-import '../../../cards/domain/card_entity.dart';
+import '../../../cards/domain/card_extensions.dart';
 import '../../../settings/presentation/controllers/auto_bury_siblings_controller.dart';
 import '../../../settings/presentation/controllers/fsrs_parameters_controller.dart';
 import '../../../stats/presentation/controllers/stats_controller.dart';
@@ -24,7 +23,7 @@ class StudySessionHistoryEntry {
     this.requeued = false,
   });
 
-  final CardEntity card;
+  final Card card;
   final int index;
   final Rating? rating;
   final int? reviewLogId;
@@ -47,7 +46,7 @@ class StudySessionState {
   });
 
   final int deckId;
-  final List<CardEntity> queue;
+  final List<Card> queue;
   final int currentIndex;
   final bool isAnswerRevealed;
   final bool isCompleted;
@@ -61,7 +60,7 @@ class StudySessionState {
   bool get canUndo => undoStack.isNotEmpty;
   int get reviewedCount => undoStack.length;
 
-  CardEntity? get currentCard {
+  Card? get currentCard {
     if (isCompleted || currentIndex >= queue.length) return null;
     return queue[currentIndex];
   }
@@ -71,7 +70,7 @@ class StudySessionState {
 
   StudySessionState copyWith({
     int? deckId,
-    List<CardEntity>? queue,
+    List<Card>? queue,
     int? currentIndex,
     bool? isAnswerRevealed,
     bool? isCompleted,
@@ -122,17 +121,16 @@ class StudySessionController extends _$StudySessionController {
       cards = await dao.fetchDueCards(deckId, cutoff: now);
     }
 
-    final cardEntities = cards.map((c) => c.toEntity()).toList();
     final isCram = customStudyConfig?.isCram ?? false;
     final recordReviews = customStudyConfig?.recordReviews ?? true;
-    final firstCard = cardEntities.isNotEmpty ? cardEntities.first : null;
+    final firstCard = cards.isNotEmpty ? cards.first : null;
 
     return StudySessionState(
       deckId: deckId,
-      queue: cardEntities,
+      queue: cards,
       currentIndex: 0,
       isAnswerRevealed: false,
-      isCompleted: cardEntities.isEmpty,
+      isCompleted: cards.isEmpty,
       isCram: isCram,
       recordReviews: recordReviews,
       customStudyConfig: customStudyConfig,
@@ -159,7 +157,7 @@ class StudySessionController extends _$StudySessionController {
 
     try {
       if (!current.recordReviews) {
-        final updatedQueue = List<CardEntity>.from(current.queue);
+        final updatedQueue = List<Card>.from(current.queue);
         final isRequeued = rating == Rating.again;
         if (isRequeued) {
           updatedQueue.add(currentCard);
@@ -293,7 +291,7 @@ class StudySessionController extends _$StudySessionController {
         );
       }
 
-      final updatedQueue = List<CardEntity>.from(current.queue);
+      final updatedQueue = List<Card>.from(current.queue);
       if (lastEntry.requeued && updatedQueue.isNotEmpty) {
         updatedQueue.removeLast();
       }
@@ -325,7 +323,7 @@ class StudySessionController extends _$StudySessionController {
   }
 
   void _advanceQueueWithoutCurrentCard(StudySessionState current) {
-    final updatedQueue = List<CardEntity>.from(current.queue)
+    final updatedQueue = List<Card>.from(current.queue)
       ..removeAt(current.currentIndex);
     final isCompleted =
         updatedQueue.isEmpty || current.currentIndex >= updatedQueue.length;
@@ -376,7 +374,7 @@ class StudySessionController extends _$StudySessionController {
   }
 
   Map<Rating, String> _calculateIntervalPreviews(
-    CardEntity? card,
+    Card? card,
     bool isNonRecording,
   ) {
     if (card == null) return const {};

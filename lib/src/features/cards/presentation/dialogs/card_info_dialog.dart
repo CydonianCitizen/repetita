@@ -4,15 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/algorithms/fsrs/stability_curve_calculator.dart';
+import '../../../../core/database/app_database.dart' as db show Card;
 import '../../../../core/theme/card_state_colors.dart';
-import '../../domain/card_entity.dart';
 import '../widgets/card_flag_color.dart';
 import '../widgets/retrievability_curve_painter.dart';
 
 class CardInfoDialog extends StatelessWidget {
   const CardInfoDialog({super.key, required this.card, this.deckName});
 
-  final CardEntity card;
+  final db.Card card;
   final String? deckName;
 
   @override

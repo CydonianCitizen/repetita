@@ -9,10 +9,10 @@ import 'package:path/path.dart' as p;
 
 import 'package:repetita/src/core/algorithms/image_occlusion/image_occlusion_box.dart';
 import 'package:repetita/src/core/algorithms/image_occlusion/image_occlusion_parser.dart';
-import 'package:repetita/src/core/database/app_database.dart';
+import 'package:repetita/src/core/database/app_database.dart' hide Card;
+import 'package:repetita/src/core/database/app_database.dart' as db_model show Card;
 import 'package:repetita/src/core/database/database_provider.dart';
 import 'package:repetita/src/core/l10n/generated/app_localizations.dart';
-import 'package:repetita/src/features/cards/domain/card_entity.dart';
 import 'package:repetita/src/features/media/data/services/media_service.dart';
 import 'package:repetita/src/features/study_session/presentation/widgets/flip_card_view.dart';
 import 'package:repetita/src/features/study_session/presentation/widgets/image_occlusion_card_view.dart';
@@ -135,9 +135,11 @@ void main() {
         boxes: boxes,
       );
 
-      final card = CardEntity(
+      final card = db_model.Card(
         id: 101,
+        globalId: '',
         deckId: 1,
+        deckGlobalId: '',
         front: ioPrompt,
         back: 'Extra notes on the brain',
         state: 0,
@@ -147,6 +149,11 @@ void main() {
         reps: 0,
         lapses: 0,
         createdAt: DateTime.now(),
+        isSuspended: false,
+        easinessFactor: 2.5,
+        flag: 0,
+        contentHlc: '',
+        scheduleHlc: '',
       );
 
       // 1. Initial front (unrevealed)

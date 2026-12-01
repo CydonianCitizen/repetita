@@ -42,7 +42,7 @@ final class AutoAdvanceControllerProvider
 }
 
 String _$autoAdvanceControllerHash() =>
-    r'2ad5d75e277409625d7cae62d60a0d7aa66a3440';
+    r'2904eb68704d500d3b424a0d9f96ca31d76e1ff5';
 
 abstract class _$AutoAdvanceController extends $Notifier<int> {
   int build();

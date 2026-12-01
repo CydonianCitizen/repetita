@@ -6,7 +6,7 @@ import 'package:repetita/src/core/algorithms/image_occlusion/image_occlusion_box
 import 'package:repetita/src/core/algorithms/image_occlusion/image_occlusion_parser.dart';
 import 'package:repetita/src/core/database/app_database.dart';
 import 'package:repetita/src/core/database/database_provider.dart';
-import 'package:repetita/src/features/cards/data/cards_dao.dart';
+import 'package:repetita/src/features/cards/domain/card_extensions.dart';
 import 'package:repetita/src/features/cards/presentation/controllers/card_list_controller.dart';
 
 void main() {
@@ -72,13 +72,11 @@ void main() {
     expect(card1.noteId, equals(card2!.noteId));
 
     // Proper parser parsing and active box assignment
-    final entity1 = card1.toEntity();
-    final entity2 = card2.toEntity();
-    expect(entity1.isImageOcclusion, isTrue);
-    expect(entity2.isImageOcclusion, isTrue);
+    expect(card1.isImageOcclusion, isTrue);
+    expect(card2.isImageOcclusion, isTrue);
 
-    final data1 = ImageOcclusionParser.parse(entity1.front);
-    final data2 = ImageOcclusionParser.parse(entity2.front);
+    final data1 = ImageOcclusionParser.parse(card1.front);
+    final data2 = ImageOcclusionParser.parse(card2.front);
 
     expect(data1?.activeBoxId, 'box_1');
     expect(data2?.activeBoxId, 'box_2');

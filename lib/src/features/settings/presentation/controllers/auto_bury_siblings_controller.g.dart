@@ -43,7 +43,7 @@ final class AutoBurySiblingsControllerProvider
 }
 
 String _$autoBurySiblingsControllerHash() =>
-    r'c4b1f5506e45936f9c6b26b0e00a55fab4abe0d7';
+    r'8761ddfc67e5aa35e0a5a2b176bcfc744261a261';
 
 abstract class _$AutoBurySiblingsController extends $Notifier<bool> {
   bool build();

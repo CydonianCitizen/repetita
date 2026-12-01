@@ -3,14 +3,8 @@ import 'package:drift/drift.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/tables.dart';
 import '../../../core/sync/sync_ids.dart';
-import '../domain/tag_entity.dart';
 
 part 'tags_dao.g.dart';
-
-extension TagToEntity on Tag {
-  TagEntity toEntity() =>
-      TagEntity(id: id, name: name, color: color, createdAt: createdAt);
-}
 
 @DriftAccessor(tables: [Tags, CardTags, Cards])
 class TagsDao extends DatabaseAccessor<AppDatabase> with _$TagsDaoMixin {

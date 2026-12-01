@@ -42,7 +42,7 @@ final class StudyGestureControllerProvider
 }
 
 String _$studyGestureControllerHash() =>
-    r'5bcebbb43bdfb3a69f08e05ab0cf776d54c9d02a';
+    r'747cd6480116a9d8af23f5983b30ccd1ee5cf216';
 
 abstract class _$StudyGestureController extends $Notifier<StudyGestureConfig> {
   StudyGestureConfig build();

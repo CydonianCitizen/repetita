@@ -41,7 +41,7 @@ final class TimeboxControllerProvider
   }
 }
 
-String _$timeboxControllerHash() => r'4ea8085f433df1ea7aa9bd53c74d72fc0f9c376b';
+String _$timeboxControllerHash() => r'f92a822a4d50bca0bfc8be0b6d39be589158a4b8';
 
 abstract class _$TimeboxController extends $Notifier<int> {
   int build();

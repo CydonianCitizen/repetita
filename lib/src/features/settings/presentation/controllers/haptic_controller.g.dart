@@ -42,7 +42,7 @@ final class HapticFeedbackControllerProvider
 }
 
 String _$hapticFeedbackControllerHash() =>
-    r'781314a6dc194193f83b8c653196d537337b6be3';
+    r'bf1e48b17d7e6ad7c01694103697d111f240c7ec';
 
 abstract class _$HapticFeedbackController extends $Notifier<HapticIntensity> {
   HapticIntensity build();

@@ -3,7 +3,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/algorithms/cloze/cloze_parser.dart';
-import '../../../core/database/app_database.dart' show Deck;
+import '../../../core/database/app_database.dart' show Deck, Tag;
+import '../../../core/database/app_database.dart' as db show Card;
 import '../../../core/database/database_provider.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/theme/card_state_colors.dart';
@@ -14,9 +15,8 @@ import '../../decks/presentation/controllers/deck_list_controller.dart';
 import '../../decks/presentation/widgets/exam_plan_card.dart';
 import '../../study_session/presentation/study_screen.dart';
 import '../../study_session/presentation/widgets/custom_study_dialog.dart';
-import '../../tags/domain/tag_entity.dart';
 import '../../tags/presentation/controllers/tags_controller.dart';
-import '../domain/card_entity.dart';
+import '../domain/card_extensions.dart';
 import 'card_editor_screen.dart';
 import 'dialogs/card_info_dialog.dart';
 import 'controllers/card_list_controller.dart';
@@ -131,7 +131,7 @@ class _DeckDetailScreenState extends ConsumerState<DeckDetailScreen> {
                 ref.invalidate(cardListControllerProvider(widget.deck.id)),
           ),
           data: (cards) {
-            final cardTagsMap = deckTagsAsync.value ?? <int, List<TagEntity>>{};
+            final cardTagsMap = deckTagsAsync.value ?? <int, List<Tag>>{};
             final allDeckTags = ref.watch(
               distinctDeckTagsProvider(widget.deck.id),
             );
@@ -230,8 +230,8 @@ class _CardTile extends StatelessWidget {
     required this.onSetFlag,
   });
 
-  final CardEntity card;
-  final List<TagEntity> tags;
+  final db.Card card;
+  final List<Tag> tags;
   final DateTime now;
   final VoidCallback onEdit;
   final Future<void> Function() onDelete;
@@ -777,9 +777,9 @@ class _DeckStudyHeader extends StatelessWidget {
   });
 
   final Deck deck;
-  final List<CardEntity> cards;
+  final List<db.Card> cards;
   final int dueCount;
-  final List<TagEntity> allDeckTags;
+  final List<Tag> allDeckTags;
 
   @override
   Widget build(BuildContext context) {
@@ -885,9 +885,9 @@ class _DeckCardsSection extends ConsumerWidget {
   });
 
   final Deck deck;
-  final List<CardEntity> cards;
-  final List<TagEntity> allDeckTags;
-  final Map<int, List<TagEntity>> cardTagsMap;
+  final List<db.Card> cards;
+  final List<Tag> allDeckTags;
+  final Map<int, List<Tag>> cardTagsMap;
   final TextEditingController searchController;
   final FocusNode searchFocusNode;
 
@@ -1242,7 +1242,7 @@ class _DeckCardsSection extends ConsumerWidget {
                   itemBuilder: (context, index) {
                     final card = displayedCards[index];
                     final cardTags =
-                        cardTagsMap[card.id] ?? const <TagEntity>[];
+                        cardTagsMap[card.id] ?? const <Tag>[];
                     return _CardTile(
                       key: ValueKey(card.id),
                       card: card,
@@ -1318,7 +1318,7 @@ class _DeckCardsSection extends ConsumerWidget {
   Future<void> _showDeleteTagDialog(
     BuildContext context,
     WidgetRef ref,
-    TagEntity tag,
+    Tag tag,
   ) async {
     final l10n = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(

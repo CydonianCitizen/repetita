@@ -1,5 +1,5 @@
 import '../../../core/services/file_picker_service.dart';
-import '../../../core/database/app_database.dart' show MediaData;
+import '../../../core/database/app_database.dart' show MediaData, Tag;
 
 import 'package:flutter/material.dart';
 
@@ -12,9 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/algorithms/cloze/cloze_parser.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/utils/text_direction_utils.dart';
-import '../../tags/data/tags_dao.dart';
 import '../../../core/database/database_provider.dart';
-import '../../tags/domain/tag_entity.dart';
 import '../../tags/presentation/controllers/tags_controller.dart';
 import '../../media/data/services/audio_service.dart';
 import 'controllers/card_list_controller.dart';
@@ -47,7 +45,7 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _frontController;
   late final TextEditingController _backController;
-  final List<TagEntity> _selectedTags = [];
+  final List<Tag> _selectedTags = [];
   final Set<int> _initialTagIds = {};
   bool _tagsLoaded = false;
   bool _isSaving = false;
@@ -68,9 +66,8 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
     final tags = await tagsDao.getTagsForCard(widget.cardId!);
     if (mounted) {
       setState(() {
-        final entities = tags.map((t) => t.toEntity()).toList();
-        _selectedTags.addAll(entities);
-        _initialTagIds.addAll(entities.map((t) => t.id));
+        _selectedTags.addAll(tags);
+        _initialTagIds.addAll(tags.map((t) => t.id));
         _tagsLoaded = true;
       });
     }
@@ -360,10 +357,13 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
                                     final tagId = await ref
                                         .read(tagsControllerProvider.notifier)
                                         .createTag(name);
-                                    final newTag = TagEntity(
+                                    final newTag = Tag(
                                       id: tagId,
+                                      globalId: '',
                                       name: name,
+                                      color: 0,
                                       createdAt: DateTime.now().toUtc(),
+                                      updatedHlc: '',
                                     );
                                     if (!_selectedTags.any(
                                       (t) => t.id == tagId,
@@ -388,10 +388,13 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
                                   final tagId = await ref
                                       .read(tagsControllerProvider.notifier)
                                       .createTag(name);
-                                  final newTag = TagEntity(
+                                  final newTag = Tag(
                                     id: tagId,
+                                    globalId: '',
                                     name: name,
+                                    color: 0,
                                     createdAt: DateTime.now().toUtc(),
+                                    updatedHlc: '',
                                   );
                                   if (!_selectedTags.any(
                                     (t) => t.id == tagId,

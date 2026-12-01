@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/database/app_database.dart' show Tag;
 import '../../../../core/l10n/generated/app_localizations.dart';
-import '../../../tags/domain/tag_entity.dart';
 import '../../../tags/presentation/controllers/tags_controller.dart';
 import '../../domain/models/custom_study_config.dart';
 
@@ -14,12 +14,12 @@ class CustomStudyDialog extends ConsumerStatefulWidget {
   });
 
   final int deckId;
-  final List<TagEntity> initialTags;
+  final List<Tag> initialTags;
 
   static Future<CustomStudyConfig?> show(
     BuildContext context, {
     required int deckId,
-    List<TagEntity> initialTags = const [],
+    List<Tag> initialTags = const [],
   }) {
     return showDialog<CustomStudyConfig>(
       context: context,

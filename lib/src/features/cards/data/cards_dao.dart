@@ -3,32 +3,8 @@ import 'package:drift/drift.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/tables.dart';
 import '../../../core/sync/sync_ids.dart';
-import '../domain/card_entity.dart';
 
 part 'cards_dao.g.dart';
-
-extension CardToEntity on Card {
-  CardEntity toEntity() => CardEntity(
-    id: id,
-    deckId: deckId,
-    front: front,
-    back: back,
-    state: state,
-    stability: stability,
-    difficulty: difficulty,
-    due: due.toUtc(),
-    lastReview: lastReview?.toUtc(),
-    reps: reps,
-    lapses: lapses,
-    createdAt: createdAt.toUtc(),
-    isSuspended: isSuspended,
-    buriedUntil: buriedUntil?.toUtc(),
-    clozeIndex: clozeIndex,
-    easinessFactor: easinessFactor,
-    flag: flag,
-    noteId: noteId,
-  );
-}
 
 @DriftAccessor(tables: [Cards])
 class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {

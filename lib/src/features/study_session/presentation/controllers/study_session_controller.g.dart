@@ -52,7 +52,7 @@ final class StudySessionControllerProvider
 }
 
 String _$studySessionControllerHash() =>
-    r'ab335f8e81dfd7fae51f2abef32098780d67015e';
+    r'ba3eee1931e6a81e257eea34058d168519249d04';
 
 final class StudySessionControllerFamily extends $Family
     with

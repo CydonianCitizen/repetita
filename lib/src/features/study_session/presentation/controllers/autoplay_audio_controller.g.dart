@@ -42,7 +42,7 @@ final class AutoPlayAudioControllerProvider
 }
 
 String _$autoPlayAudioControllerHash() =>
-    r'f97def50afcb8c84d792fbd18bbb397264f6483d';
+    r'fb52a1aa16cfb6c8935b4a360cfa93e1c944b7f6';
 
 abstract class _$AutoPlayAudioController extends $Notifier<bool> {
   bool build();

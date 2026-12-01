@@ -42,7 +42,7 @@ final class RefreshRateControllerProvider
 }
 
 String _$refreshRateControllerHash() =>
-    r'71380fa5f7f1f287203f38b405cbe5b97cccfdd6';
+    r'8548eb8667f2ced7bfc17f51b4c76a08798c92b8';
 
 abstract class _$RefreshRateController
     extends $Notifier<RefreshRatePreference> {

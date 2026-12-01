@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:repetita/src/features/cards/domain/card_entity.dart';
+import 'package:repetita/src/core/database/app_database.dart' as db show Card;
 import 'package:repetita/src/features/cards/presentation/dialogs/card_info_dialog.dart';
 
 void main() {
@@ -9,9 +9,11 @@ void main() {
       tester,
     ) async {
       final now = DateTime.utc(2026, 10, 24, 12, 0);
-      final card = CardEntity(
+      final card = db.Card(
         id: 42,
+        globalId: '',
         deckId: 1,
+        deckGlobalId: '',
         front: 'Front prompt test',
         back: 'Back answer test',
         state: 2, // Review
@@ -23,8 +25,11 @@ void main() {
         lapses: 1,
         createdAt: now.subtract(const Duration(days: 30)),
         isSuspended: false,
+        easinessFactor: 2.5,
         flag: 1, // Red
         noteId: 101,
+        contentHlc: '',
+        scheduleHlc: '',
       );
 
       await tester.pumpWidget(

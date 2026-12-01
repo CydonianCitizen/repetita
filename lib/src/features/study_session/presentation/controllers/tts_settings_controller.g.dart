@@ -42,7 +42,7 @@ final class TtsSettingsControllerProvider
 }
 
 String _$ttsSettingsControllerHash() =>
-    r'a165198d85b4095c75f619fdedf1260cdfaa4eaf';
+    r'121c57e396ba0b9de98a24752c4a40e80ecafb1e';
 
 abstract class _$TtsSettingsController extends $Notifier<TtsSettingsState> {
   TtsSettingsState build();

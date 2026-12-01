@@ -11,7 +11,8 @@ import '../../../../core/algorithms/type_in/type_in_differ.dart';
 import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../core/utils/text_direction_utils.dart';
 import '../../../../core/algorithms/image_occlusion/image_occlusion_parser.dart';
-import '../../../cards/domain/card_entity.dart';
+import '../../../../core/database/app_database.dart' as db show Card;
+import '../../../cards/domain/card_extensions.dart';
 import '../../../cards/presentation/widgets/card_content_renderer.dart';
 import 'image_occlusion_card_view.dart';
 import '../../../media/presentation/widgets/media_image_widget.dart';
@@ -27,7 +28,7 @@ class FlipCardView extends ConsumerStatefulWidget {
     this.onCardTap,
   });
 
-  final CardEntity card;
+  final db.Card card;
   final bool isAnswerRevealed;
   final VoidCallback? onCardTap;
 

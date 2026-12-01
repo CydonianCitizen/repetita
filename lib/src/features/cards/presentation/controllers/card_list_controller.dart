@@ -1,16 +1,17 @@
-import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/algorithms/image_occlusion/image_occlusion_box.dart';
 import '../../../../core/algorithms/image_occlusion/image_occlusion_parser.dart';
+import '../../../../core/database/app_database.dart' show Card;
 import '../../../../core/database/database_provider.dart';
 import '../../../tags/presentation/controllers/tags_controller.dart';
-import '../../data/cards_dao.dart';
-import '../../domain/card_entity.dart';
 
-part 'card_list_controller.g.dart';
+final deckCardSearchQueryProvider =
+    NotifierProvider.autoDispose<DeckCardSearchQuery, String>(
+      DeckCardSearchQuery.new,
+    );
 
-@riverpod
-class DeckCardSearchQuery extends _$DeckCardSearchQuery {
+class DeckCardSearchQuery extends Notifier<String> {
   @override
   String build() => '';
 
@@ -18,8 +19,12 @@ class DeckCardSearchQuery extends _$DeckCardSearchQuery {
   void clear() => state = '';
 }
 
-@riverpod
-class DeckCardFlagFilter extends _$DeckCardFlagFilter {
+final deckCardFlagFilterProvider =
+    NotifierProvider.autoDispose<DeckCardFlagFilter, int?>(
+      DeckCardFlagFilter.new,
+    );
+
+class DeckCardFlagFilter extends Notifier<int?> {
   @override
   int? build() => null;
 
@@ -29,11 +34,12 @@ class DeckCardFlagFilter extends _$DeckCardFlagFilter {
 
 /// Cards of [deckId] filtered by the currently selected tag, flag, and search query.
 /// Recomputed only when the card list, the tag map, the tag filter, or search query change.
-@riverpod
-List<CardEntity> filteredDeckCards(Ref ref, int deckId) {
+final filteredDeckCardsProvider = Provider.autoDispose.family<List<Card>, int>((
+  ref,
+  deckId,
+) {
   final cards =
-      ref.watch(cardListControllerProvider(deckId)).value ??
-      const <CardEntity>[];
+      ref.watch(cardListControllerProvider(deckId)).value ?? const <Card>[];
   final selectedTagId = ref.watch(deckTagFilterProvider);
   final selectedFlag = ref.watch(deckCardFlagFilterProvider);
   final searchQuery = ref.watch(deckCardSearchQueryProvider).toLowerCase();
@@ -74,16 +80,21 @@ List<CardEntity> filteredDeckCards(Ref ref, int deckId) {
   }
 
   return result;
-}
+});
 
-@riverpod
-class CardListController extends _$CardListController {
+final cardListControllerProvider =
+    StreamNotifierProvider.autoDispose.family<CardListController, List<Card>, int>(
+      CardListController.new,
+    );
+
+class CardListController extends StreamNotifier<List<Card>> {
+  CardListController(this.deckId);
+  final int deckId;
+
   @override
-  Stream<List<CardEntity>> build(int deckId) {
+  Stream<List<Card>> build() {
     final dao = ref.watch(cardsDaoProvider);
-    return dao
-        .watchCardsByDeck(deckId)
-        .map((cards) => cards.map((c) => c.toEntity()).toList());
+    return dao.watchCardsByDeck(deckId);
   }
 
   Future<int> createCard({

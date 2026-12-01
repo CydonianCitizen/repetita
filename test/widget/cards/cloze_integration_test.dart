@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:repetita/src/core/database/app_database.dart';
+import 'package:repetita/src/core/database/app_database.dart' hide Card;
+import 'package:repetita/src/core/database/app_database.dart' as db show Card;
 import 'package:repetita/src/core/l10n/generated/app_localizations.dart';
-import 'package:repetita/src/features/cards/data/cards_dao.dart';
 import 'package:repetita/src/core/database/database_provider.dart';
-import 'package:repetita/src/features/cards/domain/card_entity.dart';
+import 'package:repetita/src/features/cards/data/cards_dao.dart';
 import 'package:repetita/src/features/cards/presentation/card_editor_screen.dart';
 import 'package:repetita/src/features/study_session/presentation/widgets/flip_card_view.dart';
 
@@ -32,9 +32,11 @@ void main() {
     testWidgets(
       'FlipCardView renders cloze prompt masked on front and revealed on back',
       (tester) async {
-        final clozeCard = CardEntity(
+        final clozeCard = db.Card(
           id: 1,
+          globalId: '',
           deckId: 10,
+          deckGlobalId: '',
           front: 'La capitale della Francia è {{c1::Parigi::capitale}}.',
           back: 'Nota storica.',
           state: 0,
@@ -44,6 +46,11 @@ void main() {
           reps: 0,
           lapses: 0,
           createdAt: DateTime.now().toUtc(),
+          isSuspended: false,
+          easinessFactor: 2.5,
+          flag: 0,
+          contentHlc: '',
+          scheduleHlc: '',
         );
 
         await tester.pumpWidget(
