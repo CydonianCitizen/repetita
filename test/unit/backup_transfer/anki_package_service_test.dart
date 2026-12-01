@@ -290,12 +290,14 @@ void main() {
       );
     });
 
-    test('imports successfully from a File instance', () async {
+    test('imports successfully from bytes read from a File instance', () async {
       final apkgBytes = createSampleApkgBytes();
       final file = File(p.join(tempTestDir.path, 'test_deck.apkg'));
       await file.writeAsBytes(apkgBytes);
 
-      final result = await ankiService.importApkgFile(file);
+      final result = await ankiService.importApkgBytes(
+        await file.readAsBytes(),
+      );
       expect(result.cardsImported, equals(4));
     });
 

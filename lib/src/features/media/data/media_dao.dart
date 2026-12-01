@@ -33,10 +33,6 @@ class MediaDao extends DatabaseAccessor<AppDatabase> with _$MediaDaoMixin {
     return select(media).get();
   }
 
-  Stream<List<MediaData>> watchAllMedia() {
-    return select(media).watch();
-  }
-
   Future<int> deleteMedia(int id) {
     return (delete(media)..where((t) => t.id.equals(id))).go();
   }

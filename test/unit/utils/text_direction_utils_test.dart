@@ -23,7 +23,6 @@ void main() {
         TextDirectionUtils.getDirection('Bonjour! Comment ça va?'),
         equals(TextDirection.ltr),
       );
-      expect(TextDirectionUtils.isRtl('Ciao'), isFalse);
     });
 
     test('returns RTL for Arabic text', () {
@@ -35,7 +34,6 @@ void main() {
         TextDirectionUtils.getDirection('السلام عليكم'),
         equals(TextDirection.rtl),
       );
-      expect(TextDirectionUtils.isRtl('شكرا'), isTrue);
     });
 
     test('returns RTL for Hebrew text', () {
@@ -43,7 +41,6 @@ void main() {
         TextDirectionUtils.getDirection('שלום עולם'),
         equals(TextDirection.rtl),
       );
-      expect(TextDirectionUtils.isRtl('תודה'), isTrue);
     });
 
     test('determines direction by first strong letter', () {

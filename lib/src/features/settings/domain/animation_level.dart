@@ -15,6 +15,5 @@ enum AnimationLevel {
   }
 
   bool get isReduced => this == AnimationLevel.reduced;
-  bool get isStandard => this == AnimationLevel.standard;
   bool get isExpressive => this == AnimationLevel.expressive;
 }

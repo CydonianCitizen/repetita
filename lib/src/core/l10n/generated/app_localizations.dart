@@ -200,12 +200,6 @@ abstract class AppLocalizations {
   /// **'Description (optional)'**
   String get deckDescription;
 
-  /// No description provided for @study.
-  ///
-  /// In en, this message translates to:
-  /// **'Study'**
-  String get study;
-
   /// No description provided for @cards.
   ///
   /// In en, this message translates to:
@@ -1141,12 +1135,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Review Heatmap'**
   String get reviewHeatmap;
-
-  /// No description provided for @streak.
-  ///
-  /// In en, this message translates to:
-  /// **'Streak'**
-  String get streak;
 
   /// No description provided for @currentStreak.
   ///
@@ -2120,12 +2108,6 @@ abstract class AppLocalizations {
   /// **'Finish session'**
   String get finishSession;
 
-  /// No description provided for @exportAnki.
-  ///
-  /// In en, this message translates to:
-  /// **'Export Anki (.apkg)'**
-  String get exportAnki;
-
   /// No description provided for @exportAllDecksAnki.
   ///
   /// In en, this message translates to:
@@ -2348,12 +2330,6 @@ abstract class AppLocalizations {
   /// **'Clear'**
   String get clearWhiteboard;
 
-  /// No description provided for @toggleWhiteboard.
-  ///
-  /// In en, this message translates to:
-  /// **'Whiteboard'**
-  String get toggleWhiteboard;
-
   /// No description provided for @autoPlayAudio.
   ///
   /// In en, this message translates to:
@@ -2371,12 +2347,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Listen (TTS)'**
   String get ttsSpeak;
-
-  /// No description provided for @ttsStop.
-  ///
-  /// In en, this message translates to:
-  /// **'Stop TTS'**
-  String get ttsStop;
 
   /// No description provided for @autoTts.
   ///

@@ -107,16 +107,6 @@ class AnkiPackageService {
     }
   }
 
-  /// Imports an Anki package (.apkg) from a file.
-  Future<AnkiImportResult> importApkgFile(
-    File file, {
-    int? targetDeckId,
-    DateTime? now,
-  }) async {
-    final bytes = await file.readAsBytes();
-    return importApkgBytes(bytes, targetDeckId: targetDeckId, now: now);
-  }
-
   Future<AnkiImportResult> _processAnkiDatabase(
     String dbPath, {
     int? targetDeckId,

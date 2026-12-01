@@ -26,12 +26,6 @@ class AudioPlaybackService {
     await _player.play(DeviceFileSource(file.path));
   }
 
-  Future<void> playPath(String path) async {
-    await stop();
-    _currentSource = path;
-    await _player.play(DeviceFileSource(path));
-  }
-
   Future<void> stop() async {
     _currentSource = null;
     await _player.stop();

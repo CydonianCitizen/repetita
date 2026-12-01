@@ -62,9 +62,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deckDescription => 'Description (optional)';
 
   @override
-  String get study => 'Study';
-
-  @override
   String get cards => 'Cards';
 
   @override
@@ -554,9 +551,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reviewHeatmap => 'Review Heatmap';
-
-  @override
-  String get streak => 'Streak';
 
   @override
   String get currentStreak => 'Current Streak';
@@ -1171,9 +1165,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get finishSession => 'Finish session';
 
   @override
-  String get exportAnki => 'Export Anki (.apkg)';
-
-  @override
   String get exportAllDecksAnki => 'Export All Decks (.apkg)';
 
   @override
@@ -1314,9 +1305,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clearWhiteboard => 'Clear';
 
   @override
-  String get toggleWhiteboard => 'Whiteboard';
-
-  @override
   String get autoPlayAudio => 'Autoplay Audio';
 
   @override
@@ -1325,9 +1313,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ttsSpeak => 'Listen (TTS)';
-
-  @override
-  String get ttsStop => 'Stop TTS';
 
   @override
   String get autoTts => 'Offline Text-to-Speech';

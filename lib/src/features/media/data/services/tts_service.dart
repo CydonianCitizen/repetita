@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -88,39 +86,16 @@ class FlutterTtsEngine implements TtsEngine {
 /// Strips markdown formatting, KaTeX math symbols, clozes, and sound tags before speaking.
 class TtsService {
   TtsService({TtsEngine? engine}) : _engine = engine ?? FlutterTtsEngine() {
-    _engine.setStartHandler(() {
-      _isSpeaking = true;
-      if (!_speakingController.isClosed) {
-        _speakingController.add(true);
-      }
-    });
-    _engine.setCompletionHandler(() {
-      _isSpeaking = false;
-      if (!_speakingController.isClosed) {
-        _speakingController.add(false);
-      }
-    });
-    _engine.setCancelHandler(() {
-      _isSpeaking = false;
-      if (!_speakingController.isClosed) {
-        _speakingController.add(false);
-      }
-    });
-    _engine.setErrorHandler((_) {
-      _isSpeaking = false;
-      if (!_speakingController.isClosed) {
-        _speakingController.add(false);
-      }
-    });
+    _engine.setStartHandler(() => _isSpeaking = true);
+    _engine.setCompletionHandler(() => _isSpeaking = false);
+    _engine.setCancelHandler(() => _isSpeaking = false);
+    _engine.setErrorHandler((_) => _isSpeaking = false);
   }
 
   final TtsEngine _engine;
   bool _isSpeaking = false;
-  final StreamController<bool> _speakingController =
-      StreamController<bool>.broadcast();
 
   bool get isSpeaking => _isSpeaking;
-  Stream<bool> get onSpeakingChanged => _speakingController.stream;
 
   /// Cleans raw flashcard text for speech synthesis:
   /// removes [sound:...] tags, Markdown images/links, HTML tags,
@@ -187,9 +162,6 @@ class TtsService {
   /// Stops current speech output.
   Future<void> stop() async {
     _isSpeaking = false;
-    if (!_speakingController.isClosed) {
-      _speakingController.add(false);
-    }
     await _engine.stop();
   }
 
@@ -215,7 +187,6 @@ class TtsService {
 
   void dispose() {
     _engine.stop();
-    _speakingController.close();
   }
 }
 

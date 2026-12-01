@@ -28,6 +28,4 @@ class TextDirectionUtils {
     }
     return TextDirection.ltr;
   }
-
-  static bool isRtl(String? text) => getDirection(text) == TextDirection.rtl;
 }
