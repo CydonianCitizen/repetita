@@ -1,4 +1,4 @@
-package com.example.repetita
+package com.cydoniancitizen.repetita
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager

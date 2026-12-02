@@ -1,4 +1,4 @@
-package com.example.repetita
+package com.cydoniancitizen.repetita
 
 import android.content.Context
 import android.os.Build
