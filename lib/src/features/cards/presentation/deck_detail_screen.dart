@@ -632,8 +632,7 @@ class _DeckCardsSection extends ConsumerWidget {
                   itemCount: displayedCards.length,
                   itemBuilder: (context, index) {
                     final card = displayedCards[index];
-                    final cardTags =
-                        cardTagsMap[card.id] ?? const <Tag>[];
+                    final cardTags = cardTagsMap[card.id] ?? const <Tag>[];
                     return DeckCardTile(
                       key: ValueKey(card.id),
                       card: card,

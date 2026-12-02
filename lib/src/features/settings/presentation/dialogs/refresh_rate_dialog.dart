@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../domain/refresh_rate_preference.dart';
-import '../controllers/refresh_rate_controller.dart';
+import '../controllers/app_settings_providers.dart';
 
 class RefreshRateDialog extends ConsumerWidget {
   const RefreshRateDialog({super.key});
@@ -44,7 +44,7 @@ class RefreshRateDialog extends ConsumerWidget {
               onTap: () {
                 ref
                     .read(refreshRateControllerProvider.notifier)
-                    .setPreference(RefreshRatePreference.system);
+                    .setValue(RefreshRatePreference.system);
                 Navigator.of(context).pop();
               },
             ),
@@ -67,7 +67,7 @@ class RefreshRateDialog extends ConsumerWidget {
               onTap: () {
                 ref
                     .read(refreshRateControllerProvider.notifier)
-                    .setPreference(RefreshRatePreference.powerSave);
+                    .setValue(RefreshRatePreference.powerSave);
                 Navigator.of(context).pop();
               },
             ),
@@ -90,7 +90,7 @@ class RefreshRateDialog extends ConsumerWidget {
               onTap: () {
                 ref
                     .read(refreshRateControllerProvider.notifier)
-                    .setPreference(RefreshRatePreference.high);
+                    .setValue(RefreshRatePreference.high);
                 Navigator.of(context).pop();
               },
             ),

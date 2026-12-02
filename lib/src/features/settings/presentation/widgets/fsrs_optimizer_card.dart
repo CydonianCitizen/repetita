@@ -136,7 +136,7 @@ class FsrsOptimizerCard extends ConsumerWidget {
                   key: const Key('text_review_count'),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: reviewCount >= 500
-                        ? Colors.green
+                        ? colorScheme.primary
                         : colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.bold,
                   ),
@@ -150,9 +150,7 @@ class FsrsOptimizerCard extends ConsumerWidget {
                 value: (reviewCount / 500).clamp(0.0, 1.0),
                 minHeight: 6,
                 backgroundColor: colorScheme.surfaceContainerHighest,
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  reviewCount >= 500 ? Colors.green : colorScheme.primary,
-                ),
+                valueColor: AlwaysStoppedAnimation<Color>(colorScheme.primary),
               ),
             ),
             const SizedBox(height: 6),
@@ -186,14 +184,14 @@ class FsrsOptimizerCard extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.1),
+                  color: colorScheme.tertiaryContainer.withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.check_circle_rounded,
-                      color: Colors.green,
+                      color: colorScheme.onTertiaryContainer,
                       size: 18,
                     ),
                     const SizedBox(width: 8),
@@ -202,7 +200,7 @@ class FsrsOptimizerCard extends ConsumerWidget {
                         'Ottimizzazione completata: +${lastResult.improvementPercentage.toStringAsFixed(1)}% '
                         '(Loss: ${lastResult.initialLoss.toStringAsFixed(3)} -> ${lastResult.finalLoss.toStringAsFixed(3)})',
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: Colors.green.shade800,
+                          color: colorScheme.onTertiaryContainer,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -218,12 +216,12 @@ class FsrsOptimizerCard extends ConsumerWidget {
                   child: FilledButton.icon(
                     key: const Key('btn_optimize_fsrs'),
                     icon: isOptimizing
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 16,
                             height: 16,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: colorScheme.onPrimary,
                             ),
                           )
                         : const Icon(Icons.play_arrow_rounded, size: 20),

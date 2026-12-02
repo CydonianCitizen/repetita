@@ -209,9 +209,7 @@ class CardInfoDialog extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 currentR != null
-                    ? (l10n?.cardInfoCurrentRecall(
-                            (currentR * 100).round(),
-                          ) ??
+                    ? (l10n?.cardInfoCurrentRecall((currentR * 100).round()) ??
                           'Current recall probability: ${(currentR * 100).round()}%')
                     : (l10n?.cardInfoTargetDay(stability.toStringAsFixed(1)) ??
                           'Retention drops to 90% at day ${stability.toStringAsFixed(1)}'),

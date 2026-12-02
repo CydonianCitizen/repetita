@@ -81,5 +81,16 @@ void main() {
       expect(await mediaDao.getMediaById(media.id), isNull);
       expect(await file.exists(), isFalse);
     });
+
+    test(
+      'getMediaFileAsync resolves path safely even without mediaDirectory',
+      () async {
+        final uninitService = MediaService(mediaDao: mediaDao);
+        final resolved = await uninitService.getMediaFileAsync(
+          'media://sample.png',
+        );
+        expect(resolved.path, endsWith('sample.png'));
+      },
+    );
   });
 }

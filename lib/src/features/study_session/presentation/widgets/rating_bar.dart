@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/algorithms/fsrs/models/fsrs_models.dart';
 import '../../../../core/l10n/generated/app_localizations.dart';
-import '../../../settings/presentation/controllers/animation_level_controller.dart';
+import '../../../settings/presentation/controllers/app_settings_providers.dart';
 
 class RatingBar extends ConsumerWidget {
   const RatingBar({
@@ -23,7 +23,8 @@ class RatingBar extends ConsumerWidget {
     final colorScheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
     final animLevel = ref.watch(animationLevelControllerProvider);
-    final isReduced = animLevel.isReduced;
+    final isReduced =
+        animLevel.isReduced || MediaQuery.disableAnimationsOf(context);
     final isDesktop =
         defaultTargetPlatform == TargetPlatform.windows ||
         defaultTargetPlatform == TargetPlatform.macOS ||

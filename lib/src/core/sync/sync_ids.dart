@@ -64,16 +64,6 @@ class SyncIds {
     return _formatUuid(bytes);
   }
 
-  /// Generates a unique 16-hex-character device identifier.
-  static String generateDeviceId([Random? random]) {
-    final rng = random ?? _secureRandom;
-    final bytes = Uint8List(8);
-    for (int i = 0; i < 8; i++) {
-      bytes[i] = rng.nextInt(256);
-    }
-    return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-  }
-
   static Uint8List _parseUuid(String uuid) {
     final clean = uuid.replaceAll('-', '').toLowerCase();
     if (clean.length != 32) {

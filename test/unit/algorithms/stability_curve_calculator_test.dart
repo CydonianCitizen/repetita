@@ -36,13 +36,6 @@ void main() {
 
         final days80 = StabilityCurveCalculator.daysToRetention(0.8, stability);
         expect(days80, greaterThan(14.0));
-
-        final halfLife = StabilityCurveCalculator.daysToHalfLife(stability);
-        final rHalfLife = StabilityCurveCalculator.retrievability(
-          halfLife,
-          stability,
-        );
-        expect(rHalfLife, closeTo(0.5, 0.001));
       },
     );
 

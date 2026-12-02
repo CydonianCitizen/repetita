@@ -51,9 +51,7 @@ class SyncDirectoryNotifier extends Notifier<AsyncValue<String?>> {
       final db = ref.read(databaseProvider);
       final path = await db.getSetting('sync_directory_path');
       if (!ref.mounted) return;
-      state = AsyncValue.data(
-        (path == null || path.isEmpty) ? null : path,
-      );
+      state = AsyncValue.data((path == null || path.isEmpty) ? null : path);
     } catch (e, st) {
       if (ref.mounted) {
         state = AsyncValue.error(e, st);

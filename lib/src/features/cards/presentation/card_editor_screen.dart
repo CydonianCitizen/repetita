@@ -210,14 +210,23 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
                         child: MediaImageWidget(
                           mediaReference: name,
                           fit: BoxFit.cover,
+                          cacheWidth: 144,
                         ),
                       ),
                     ),
                     Positioned(
-                      top: 2,
-                      right: 2,
-                      child: GestureDetector(
-                        onTap: () {
+                      top: 0,
+                      right: 0,
+                      child: IconButton(
+                        tooltip:
+                            AppLocalizations.of(context)?.delete ?? 'Delete',
+                        padding: const EdgeInsets.all(2),
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        alignment: Alignment.topRight,
+                        onPressed: () {
                           final text = controller.text;
                           final stripped = text
                               .replaceAll(
@@ -237,7 +246,7 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
                             ),
                           );
                         },
-                        child: Container(
+                        icon: Container(
                           padding: const EdgeInsets.all(2),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.6),

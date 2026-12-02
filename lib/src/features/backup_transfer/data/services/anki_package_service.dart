@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
@@ -68,14 +69,23 @@ class AnkiPackageService {
           final mediaMap = jsonDecode(mediaJson) as Map<String, dynamic>;
           for (final entry in mediaMap.entries) {
             final numberedName = entry.key;
-            final targetName = entry.value as String;
+            final rawTarget = entry.value;
+            if (rawTarget is! String) continue;
+            final targetName = p.posix.basename(
+              rawTarget.replaceAll(r'\', '/'),
+            );
+            if (targetName.isEmpty || targetName == '.' || targetName == '..') {
+              continue;
+            }
             final fileEntry = mediaNumberedFiles[numberedName];
             if (fileEntry != null) {
               final bytes = Uint8List.fromList(fileEntry.content as List<int>);
-              final targetFile = mediaService!.getMediaFile(targetName);
-              await targetFile.writeAsBytes(bytes);
-
               final checksum = mediaService!.computeChecksum(bytes);
+              final targetFile = mediaService!.getMediaFile(targetName);
+              if (!targetFile.existsSync()) {
+                await targetFile.writeAsBytes(bytes);
+              }
+
               final existing = await mediaService!.mediaDao.getMediaByChecksum(
                 checksum,
               );
@@ -90,7 +100,9 @@ class AnkiPackageService {
               }
             }
           }
-        } catch (_) {}
+        } on FormatException catch (e) {
+          debugPrint('Malformed Anki media map skipped: $e');
+        }
       }
 
       return await _processAnkiDatabase(

@@ -10,17 +10,13 @@ import '../../../core/algorithms/fsrs/models/fsrs_models.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../settings/data/haptic_service.dart';
-import '../../settings/presentation/controllers/animation_level_controller.dart';
-import '../../settings/presentation/controllers/haptic_controller.dart';
+import '../../settings/presentation/controllers/app_settings_providers.dart';
 import '../../../core/database/database_provider.dart';
 import '../domain/models/custom_study_config.dart';
 import '../domain/study_gesture_config.dart';
-import 'controllers/auto_advance_controller.dart';
 import 'controllers/study_gesture_controller.dart';
 import 'controllers/study_session_controller.dart';
-import 'controllers/timebox_controller.dart';
-import 'controllers/type_in_controller.dart';
-import 'controllers/autoplay_audio_controller.dart';
+import 'controllers/study_settings_providers.dart';
 import 'controllers/tts_settings_controller.dart';
 import '../../media/data/services/tts_service.dart';
 import '../../media/data/services/audio_playback_service.dart';
@@ -129,7 +125,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
     final sounds = AudioService.extractSoundTags(content);
     if (sounds.isNotEmpty) {
       final mediaService = ref.read(mediaServiceProvider);
-      final file = mediaService.getMediaFile(sounds.first);
+      final file = await mediaService.getMediaFileAsync(sounds.first);
       if (file.existsSync()) {
         await ref.read(audioPlaybackServiceProvider).playFile(file);
         return;
@@ -381,13 +377,13 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                 itemBuilder: (context) {
                   final itemL10n = AppLocalizations.of(context);
                   return [
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'info',
                       child: Row(
                         children: [
-                          Icon(Icons.analytics_outlined, size: 20),
-                          SizedBox(width: 8),
-                          Text('Card Info'),
+                          const Icon(Icons.analytics_outlined, size: 20),
+                          const SizedBox(width: 8),
+                          Text(itemL10n?.cardInfoTitle ?? 'Card Info'),
                         ],
                       ),
                     ),
@@ -479,7 +475,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
               final animLevel = ref.watch(animationLevelControllerProvider);
               final isReduced =
                   animLevel.isReduced ||
-                  MediaQuery.of(context).disableAnimations;
+                  MediaQuery.disableAnimationsOf(context);
 
               Widget bodyWidget;
               if (sessionState.isCompleted ||
@@ -933,26 +929,25 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                                             ? getCardFlagColor(flag)
                                             : null;
 
-                                        return PopupMenuButton<int?>(
-                                          key: const Key(
-                                            'study_card_flag_button',
-                                          ),
-                                          tooltip: l10n?.flag ?? 'Flag',
-                                          onSelected: (newFlag) async {
-                                            if (newFlag == null) return;
-                                            await ref
-                                                .read(cardsDaoProvider)
-                                                .setCardFlag(
-                                                  currentCard.id,
-                                                  newFlag,
-                                                );
-                                          },
-                                          itemBuilder: (context) =>
-                                              buildCardFlagMenuItems(
+                                        return MenuAnchor(
+                                          menuChildren:
+                                              buildCardFlagMenuAnchorItems(
                                                 AppLocalizations.of(context),
+                                                onSelected: (newFlag) async {
+                                                  if (newFlag == null) return;
+                                                  await ref
+                                                      .read(cardsDaoProvider)
+                                                      .setCardFlag(
+                                                        currentCard.id,
+                                                        newFlag,
+                                                      );
+                                                },
                                               ),
-                                          child: IgnorePointer(
-                                            child: OutlinedButton.icon(
+                                          builder: (context, menuController, _) {
+                                            return OutlinedButton.icon(
+                                              key: const Key(
+                                                'study_card_flag_button',
+                                              ),
                                               style: OutlinedButton.styleFrom(
                                                 foregroundColor:
                                                     flagColor ??
@@ -977,7 +972,13 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                                                       horizontal: 8,
                                                     ),
                                               ),
-                                              onPressed: () {},
+                                              onPressed: () {
+                                                if (menuController.isOpen) {
+                                                  menuController.close();
+                                                } else {
+                                                  menuController.open();
+                                                }
+                                              },
                                               icon: Icon(
                                                 flag > 0
                                                     ? Icons.flag_rounded
@@ -997,8 +998,8 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                                                 overflow: TextOverflow.ellipsis,
                                                 maxLines: 1,
                                               ),
-                                            ),
-                                          ),
+                                            );
+                                          },
                                         );
                                       },
                                     ),
@@ -1008,24 +1009,30 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                             ),
                             Padding(
                               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                              child: SizedBox(
-                                width: double.infinity,
-                                height: 52,
-                                child: FilledButton.icon(
-                                  key: const Key('show_answer_button'),
-                                  onPressed: revealAnswer,
-                                  icon: const Icon(Icons.flip_rounded),
-                                  label: Text(
-                                    isDesktop
-                                        ? '${l10n?.showAnswer ?? 'Show Answer'}  [Space]'
-                                        : (l10n?.showAnswer ?? 'Show Answer'),
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
+                              child: () {
+                                Widget btn = SizedBox(
+                                  width: double.infinity,
+                                  height: 52,
+                                  child: FilledButton.icon(
+                                    key: const Key('show_answer_button'),
+                                    onPressed: revealAnswer,
+                                    icon: const Icon(Icons.flip_rounded),
+                                    label: Text(
+                                      isDesktop
+                                          ? '${l10n?.showAnswer ?? 'Show Answer'}  [Space]'
+                                          : (l10n?.showAnswer ?? 'Show Answer'),
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ).animate().fadeIn(duration: 150.ms),
+                                );
+                                if (!isReduced) {
+                                  btn = btn.animate().fadeIn(duration: 150.ms);
+                                }
+                                return btn;
+                              }(),
                             ),
                           ] else
                             RatingBar(

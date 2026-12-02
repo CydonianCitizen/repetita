@@ -38,13 +38,9 @@ void main() {
       final byChecksum = await mediaDao.getMediaByChecksum(checksum);
       expect(byChecksum, isNotNull);
       expect(byChecksum!.id, id);
-
-      final byName = await mediaDao.getMediaByFileName('test_image.png');
-      expect(byName, isNotNull);
-      expect(byName!.id, id);
     });
 
-    test('deletes media by id and filename', () async {
+    test('deletes media by id', () async {
       final id1 = await mediaDao.insertMedia(
         MediaCompanion.insert(
           fileName: 'img1.png',
@@ -66,7 +62,7 @@ void main() {
       await mediaDao.deleteMedia(id1);
       expect(await mediaDao.getMediaById(id1), isNull);
 
-      await mediaDao.deleteMediaByFileName('img2.png');
+      await mediaDao.deleteMedia(id2);
       expect(await mediaDao.getMediaById(id2), isNull);
 
       final countAfter = await mediaDao.getAllMedia();

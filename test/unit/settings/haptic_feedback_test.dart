@@ -7,7 +7,7 @@ import 'package:repetita/src/core/database/app_database.dart';
 import 'package:repetita/src/core/database/database_provider.dart';
 import 'package:repetita/src/features/settings/data/haptic_service.dart';
 import 'package:repetita/src/features/settings/domain/haptic_intensity.dart';
-import 'package:repetita/src/features/settings/presentation/controllers/haptic_controller.dart';
+import 'package:repetita/src/features/settings/presentation/controllers/app_settings_providers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -57,13 +57,13 @@ void main() {
         hapticFeedbackControllerProvider.notifier,
       );
 
-      await controller.setIntensity(HapticIntensity.off);
+      await controller.setValue(HapticIntensity.off);
       expect(
         container.read(hapticFeedbackControllerProvider),
         HapticIntensity.off,
       );
 
-      await controller.setIntensity(HapticIntensity.strong);
+      await controller.setValue(HapticIntensity.strong);
       expect(
         container.read(hapticFeedbackControllerProvider),
         HapticIntensity.strong,

@@ -46,6 +46,20 @@ class DirectorySyncStorageAdapter {
     return file.length();
   }
 
+  Future<int?> readPeerEpochGen(String peerNodeId) async {
+    final file = _peerFile(peerNodeId);
+    if (!await file.exists()) return null;
+    final raf = await file.open(mode: FileMode.read);
+    try {
+      final bytes = await raf.read(256);
+      final head = utf8.decode(bytes, allowMalformed: true);
+      final match = RegExp(r'"gen"\s*:\s*(\d+)').firstMatch(head);
+      return match != null ? int.tryParse(match.group(1)!) : null;
+    } finally {
+      await raf.close();
+    }
+  }
+
   Future<({List<String> lines, int newByteOffset})> readPeerEvents(
     String peerNodeId, {
     required int fromByteOffset,

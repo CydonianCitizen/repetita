@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +10,7 @@ import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/services/home_widget_service.dart';
 import '../../decks/presentation/deck_list_screen.dart';
 import '../../settings/data/haptic_service.dart';
-import '../../settings/presentation/controllers/haptic_controller.dart';
+import '../../settings/presentation/controllers/app_settings_providers.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../../stats/presentation/stats_screen.dart';
 
@@ -43,6 +45,10 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
       ref.read(rollingBackupServiceProvider).checkAndPerformAutoBackup();
       final db = ref.read(databaseProvider);
       ref.read(homeWidgetServiceProvider).syncWithDatabase(db);
+      ref
+          .read(mediaServiceProvider)
+          .getMediaDirectory()
+          .catchError((_) => Directory.systemTemp);
     });
   }
 

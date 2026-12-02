@@ -5,7 +5,7 @@ import '../../../../core/algorithms/sm2/sm2_engine.dart';
 import '../../../../core/algorithms/srs/srs_scheduler.dart';
 import '../../../settings/domain/srs_algorithm.dart';
 import '../../../settings/presentation/controllers/fsrs_parameters_controller.dart';
-import '../../../settings/presentation/controllers/srs_algorithm_controller.dart';
+import '../../../settings/presentation/controllers/app_settings_providers.dart';
 
 part 'srs_scheduler_provider.g.dart';
 

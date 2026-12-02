@@ -770,5 +770,17 @@
     }
   },
   "filterAllFlags": "All Flags",
-  "resetFilters": "Reset filters"
+  "resetFilters": "Reset filters",
+  "studyGesturesTitle": "Study touch gestures",
+  "studyGesturesEnabledDesc": "Enabled • Custom swipe & double-tap",
+  "studyGesturesDisabledDesc": "Disabled",
+  "fsrsOptimizerSection": "FSRS OPTIMIZER ON-DEVICE",
+  "notificationsSection": "NOTIFICATIONS",
+  "replaceExistingData": "Replace existing data",
+  "replaceExistingSubtitle": "Erase existing decks and start fresh",
+  "mergeExistingSubtitle": "Keep existing decks and merge data",
+  "mergingBackupNotice": "Merging backup data with existing decks and cards.",
+  "jsonPayloadLabel": "JSON Payload",
+  "csvContentLabel": "CSV Content",
+  "tryAdjustingSearch": "Try adjusting your search query or filter chips."
 }

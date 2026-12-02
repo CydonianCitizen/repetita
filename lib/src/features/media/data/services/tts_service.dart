@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
@@ -9,13 +8,7 @@ abstract class TtsEngine {
   Future<void> speak(String text);
   Future<void> stop();
   Future<void> setLanguage(String language);
-  Future<List<String>> getLanguages();
   Future<void> setSpeechRate(double rate);
-  Future<void> setPitch(double pitch);
-  void setStartHandler(VoidCallback callback);
-  void setCompletionHandler(VoidCallback callback);
-  void setCancelHandler(VoidCallback callback);
-  void setErrorHandler(void Function(dynamic message) callback);
 }
 
 /// Production implementation of [TtsEngine] wrapping [FlutterTts].
@@ -42,42 +35,8 @@ class FlutterTtsEngine implements TtsEngine {
   }
 
   @override
-  Future<List<String>> getLanguages() async {
-    final dynamic langs = await _tts.getLanguages;
-    if (langs is List) {
-      return langs.map((e) => e.toString()).toList();
-    }
-    return const [];
-  }
-
-  @override
   Future<void> setSpeechRate(double rate) async {
     await _tts.setSpeechRate(rate);
-  }
-
-  @override
-  Future<void> setPitch(double pitch) async {
-    await _tts.setPitch(pitch);
-  }
-
-  @override
-  void setStartHandler(VoidCallback callback) {
-    _tts.setStartHandler(callback);
-  }
-
-  @override
-  void setCompletionHandler(VoidCallback callback) {
-    _tts.setCompletionHandler(callback);
-  }
-
-  @override
-  void setCancelHandler(VoidCallback callback) {
-    _tts.setCancelHandler(callback);
-  }
-
-  @override
-  void setErrorHandler(void Function(dynamic message) callback) {
-    _tts.setErrorHandler(callback);
   }
 }
 
@@ -85,17 +44,9 @@ class FlutterTtsEngine implements TtsEngine {
 ///
 /// Strips markdown formatting, KaTeX math symbols, clozes, and sound tags before speaking.
 class TtsService {
-  TtsService({TtsEngine? engine}) : _engine = engine ?? FlutterTtsEngine() {
-    _engine.setStartHandler(() => _isSpeaking = true);
-    _engine.setCompletionHandler(() => _isSpeaking = false);
-    _engine.setCancelHandler(() => _isSpeaking = false);
-    _engine.setErrorHandler((_) => _isSpeaking = false);
-  }
+  TtsService({TtsEngine? engine}) : _engine = engine ?? FlutterTtsEngine();
 
   final TtsEngine _engine;
-  bool _isSpeaking = false;
-
-  bool get isSpeaking => _isSpeaking;
 
   /// Cleans raw flashcard text for speech synthesis:
   /// removes [sound:...] tags, Markdown images/links, HTML tags,
@@ -161,28 +112,7 @@ class TtsService {
 
   /// Stops current speech output.
   Future<void> stop() async {
-    _isSpeaking = false;
     await _engine.stop();
-  }
-
-  /// Sets current TTS language (e.g. 'en-US', 'it-IT').
-  Future<void> setLanguage(String language) async {
-    await _engine.setLanguage(language);
-  }
-
-  /// Returns list of available platform TTS language tags.
-  Future<List<String>> getLanguages() async {
-    return _engine.getLanguages();
-  }
-
-  /// Sets speech rate (typically 0.0 to 1.0, 0.5 default on Android).
-  Future<void> setSpeechRate(double rate) async {
-    await _engine.setSpeechRate(rate);
-  }
-
-  /// Sets pitch (0.5 to 2.0, 1.0 default).
-  Future<void> setPitch(double pitch) async {
-    await _engine.setPitch(pitch);
   }
 
   void dispose() {

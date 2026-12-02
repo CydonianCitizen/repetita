@@ -613,6 +613,27 @@ class _AnkiDestinationDialogState extends State<_AnkiDestinationDialog> {
   }
 }
 
+Future<void> _pickTextFileIntoController({
+  required BuildContext context,
+  required WidgetRef ref,
+  required List<String> allowedExtensions,
+  required TextEditingController controller,
+}) async {
+  try {
+    final picked = await ref
+        .read(filePickerServiceProvider)
+        .pickFile(allowedExtensions: allowedExtensions);
+    if (picked != null && context.mounted) {
+      controller.text = await picked.readAsString();
+    }
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Error reading file: $e')));
+    }
+  }
+}
+
 class _JsonRestoreDialog extends ConsumerStatefulWidget {
   const _JsonRestoreDialog();
 
@@ -636,23 +657,12 @@ class _JsonRestoreDialogState extends ConsumerState<_JsonRestoreDialog> {
     super.dispose();
   }
 
-  Future<void> _handlePickFile() async {
-    try {
-      final picker = ref.read(filePickerServiceProvider);
-      final picked = await picker.pickFile(allowedExtensions: ['json']);
-      if (picked != null) {
-        final text = await picked.readAsString();
-        setState(() {
-          _controller.text = text;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Error reading file: $e')));
-      }
-    }
-  }
+  Future<void> _handlePickFile() => _pickTextFileIntoController(
+    context: context,
+    ref: ref,
+    allowedExtensions: const ['json'],
+    controller: _controller,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -677,7 +687,8 @@ class _JsonRestoreDialogState extends ConsumerState<_JsonRestoreDialog> {
                 _replaceExisting
                     ? (l10n?.restoreWarning ??
                           'Warning: Restoring with "Replace existing" will overwrite all existing decks and cards.')
-                    : 'Merging backup data with existing decks and cards.',
+                    : (l10n?.mergingBackupNotice ??
+                          'Merging backup data with existing decks and cards.'),
                 style: TextStyle(
                   color: colorScheme.onErrorContainer,
                   fontWeight: FontWeight.bold,
@@ -688,11 +699,13 @@ class _JsonRestoreDialogState extends ConsumerState<_JsonRestoreDialog> {
             SwitchListTile(
               key: const Key('replace_existing_switch'),
               contentPadding: EdgeInsets.zero,
-              title: const Text('Replace existing data'),
+              title: Text(l10n?.replaceExistingData ?? 'Replace existing data'),
               subtitle: Text(
                 _replaceExisting
-                    ? 'Erase existing decks and start fresh'
-                    : 'Keep existing decks and merge data',
+                    ? (l10n?.replaceExistingSubtitle ??
+                          'Erase existing decks and start fresh')
+                    : (l10n?.mergeExistingSubtitle ??
+                          'Keep existing decks and merge data'),
                 style: theme.textTheme.bodySmall,
               ),
               value: _replaceExisting,
@@ -703,7 +716,7 @@ class _JsonRestoreDialogState extends ConsumerState<_JsonRestoreDialog> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'JSON Payload',
+                  l10n?.jsonPayloadLabel ?? 'JSON Payload',
                   style: theme.textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -771,23 +784,12 @@ class _CsvImportDialogState extends ConsumerState<_CsvImportDialog> {
     super.dispose();
   }
 
-  Future<void> _handlePickFile() async {
-    try {
-      final picker = ref.read(filePickerServiceProvider);
-      final picked = await picker.pickFile(allowedExtensions: ['csv']);
-      if (picked != null) {
-        final text = await picked.readAsString();
-        setState(() {
-          _controller.text = text;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Error reading file: $e')));
-      }
-    }
-  }
+  Future<void> _handlePickFile() => _pickTextFileIntoController(
+    context: context,
+    ref: ref,
+    allowedExtensions: const ['csv'],
+    controller: _controller,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -825,7 +827,7 @@ class _CsvImportDialogState extends ConsumerState<_CsvImportDialog> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'CSV Content',
+                  l10n?.csvContentLabel ?? 'CSV Content',
                   style: theme.textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),

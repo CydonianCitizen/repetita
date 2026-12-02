@@ -1441,4 +1441,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resetFilters => 'Reset filters';
+
+  @override
+  String get studyGesturesTitle => 'Study touch gestures';
+
+  @override
+  String get studyGesturesEnabledDesc => 'Enabled • Custom swipe & double-tap';
+
+  @override
+  String get studyGesturesDisabledDesc => 'Disabled';
+
+  @override
+  String get fsrsOptimizerSection => 'FSRS OPTIMIZER ON-DEVICE';
+
+  @override
+  String get notificationsSection => 'NOTIFICATIONS';
+
+  @override
+  String get replaceExistingData => 'Replace existing data';
+
+  @override
+  String get replaceExistingSubtitle => 'Erase existing decks and start fresh';
+
+  @override
+  String get mergeExistingSubtitle => 'Keep existing decks and merge data';
+
+  @override
+  String get mergingBackupNotice =>
+      'Merging backup data with existing decks and cards.';
+
+  @override
+  String get jsonPayloadLabel => 'JSON Payload';
+
+  @override
+  String get csvContentLabel => 'CSV Content';
+
+  @override
+  String get tryAdjustingSearch =>
+      'Try adjusting your search query or filter chips.';
 }

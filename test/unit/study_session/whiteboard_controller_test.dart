@@ -101,24 +101,18 @@ void main() {
       expect(container.read(whiteboardControllerProvider).activeStroke, isNull);
     });
 
-    test('color and strokeWidth configuration', () {
+    test('color configuration', () {
       final notifier = container.read(whiteboardControllerProvider.notifier);
 
       notifier.setColor(Colors.amber);
-      notifier.setStrokeWidth(5.0);
 
       final state = container.read(whiteboardControllerProvider);
       expect(state.selectedColor, equals(Colors.amber));
-      expect(state.strokeWidth, equals(5.0));
 
       notifier.startStroke(const Offset(0, 0));
       expect(
         container.read(whiteboardControllerProvider).activeStroke!.color,
         equals(Colors.amber),
-      );
-      expect(
-        container.read(whiteboardControllerProvider).activeStroke!.strokeWidth,
-        equals(5.0),
       );
     });
   });

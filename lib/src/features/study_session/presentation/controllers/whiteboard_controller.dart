@@ -126,10 +126,6 @@ class WhiteboardController extends Notifier<WhiteboardState> {
   void setColor(Color color) {
     state = state.copyWith(selectedColor: color);
   }
-
-  void setStrokeWidth(double width) {
-    state = state.copyWith(strokeWidth: width);
-  }
 }
 
 final whiteboardControllerProvider =

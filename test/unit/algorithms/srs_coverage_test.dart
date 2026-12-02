@@ -9,8 +9,8 @@ import 'package:repetita/src/core/algorithms/fsrs/optimizer/fsrs_optimizer_model
 import 'package:repetita/src/core/algorithms/fsrs/stability_curve_calculator.dart';
 import 'package:repetita/src/core/algorithms/sm2/sm2_engine.dart';
 import 'package:repetita/src/features/settings/domain/srs_algorithm.dart';
+import 'package:repetita/src/features/settings/presentation/controllers/app_settings_providers.dart';
 import 'package:repetita/src/features/settings/presentation/controllers/fsrs_parameters_controller.dart';
-import 'package:repetita/src/features/settings/presentation/controllers/srs_algorithm_controller.dart';
 import 'package:repetita/src/features/study_session/presentation/controllers/srs_scheduler_provider.dart';
 
 void main() {
@@ -76,7 +76,6 @@ void main() {
       expect(StabilityCurveCalculator.daysToRetention(0.0, 10.0), equals(0.0));
       expect(StabilityCurveCalculator.daysToRetention(0.9, 0.0), equals(0.0));
       expect(StabilityCurveCalculator.daysToRetention(0.9, -1.0), equals(0.0));
-      expect(StabilityCurveCalculator.daysToHalfLife(10.0), greaterThan(0.0));
 
       final points = StabilityCurveCalculator.generateCurvePoints(
         stability: 10.0,

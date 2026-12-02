@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/l10n/generated/app_localizations.dart';
-import '../controllers/locale_controller.dart';
+import '../controllers/app_settings_providers.dart';
 import '../widgets/section_header.dart';
 import '../widgets/settings_card.dart';
 
@@ -122,7 +122,7 @@ class LanguageSettingsScreen extends ConsumerWidget {
                       }
                       ref
                           .read(localeControllerProvider.notifier)
-                          .setLocale(options[i].locale);
+                          .setValue(options[i].locale);
                     },
                   ),
                 ],

@@ -165,7 +165,7 @@ class StatsScreen extends ConsumerWidget {
                               title: l10n?.filterLeech ?? 'Leech',
                               subtitle:
                                   l10n?.leechCardsSubtitle ?? 'Lapsed cards',
-                              color: Colors.deepOrange,
+                              color: colorScheme.error,
                             ),
                           ),
                         ],

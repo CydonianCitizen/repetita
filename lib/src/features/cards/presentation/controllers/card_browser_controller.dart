@@ -92,34 +92,34 @@ final cardBrowserFilterProvider =
       CardBrowserFilterNotifier.new,
     );
 
-final cardBrowserResultsProvider = StreamProvider<List<CardWithDeckInfo>>(
-  (ref) {
-    final dao = ref.watch(cardsDaoProvider);
-    final decksAsync = ref.watch(deckListControllerProvider);
-    final filter = ref.watch(cardBrowserFilterProvider);
-    final now = ref.watch(clockProvider)().toUtc();
+final cardBrowserResultsProvider = StreamProvider<List<CardWithDeckInfo>>((
+  ref,
+) {
+  final dao = ref.watch(cardsDaoProvider);
+  final decksAsync = ref.watch(deckListControllerProvider);
+  final filter = ref.watch(cardBrowserFilterProvider);
+  final now = ref.watch(clockProvider)().toUtc();
 
-    final decks = decksAsync.value ?? [];
-    final deckMap = {for (final d in decks) d.deck.id: d.deck.name};
+  final decks = decksAsync.value ?? [];
+  final deckMap = {for (final d in decks) d.deck.id: d.deck.name};
 
-    return dao
-        .watchSearchCardsGlobal(
-          query: filter.query,
-          deckId: filter.deckId,
-          flag: filter.flag,
-          isSuspended: filter.isSuspended,
-          isDueOnly: filter.dueOnly,
-          dueCutoff: now,
-        )
-        .map(
-          (cards) => cards
-              .map(
-                (c) => CardWithDeckInfo(
-                  card: c,
-                  deckName: deckMap[c.deckId] ?? 'Deck #${c.deckId}',
-                ),
-              )
-              .toList(),
-        );
-  },
-);
+  return dao
+      .watchSearchCardsGlobal(
+        query: filter.query,
+        deckId: filter.deckId,
+        flag: filter.flag,
+        isSuspended: filter.isSuspended,
+        isDueOnly: filter.dueOnly,
+        dueCutoff: now,
+      )
+      .map(
+        (cards) => cards
+            .map(
+              (c) => CardWithDeckInfo(
+                card: c,
+                deckName: deckMap[c.deckId] ?? 'Deck #${c.deckId}',
+              ),
+            )
+            .toList(),
+      );
+});

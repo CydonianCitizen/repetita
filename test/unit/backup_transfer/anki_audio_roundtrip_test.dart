@@ -123,5 +123,48 @@ void main() {
 
       await db2.close();
     });
+
+    test(
+      'importing .apkg sanitizes path traversal filenames in media map',
+      () async {
+        final dbDeckId = await db.decksDao.createDeck(name: 'Traversal');
+        await db.cardsDao.createCard(deckId: dbDeckId, front: 'F', back: 'B');
+        final baseApkg = await exportService.exportDeckToApkg(dbDeckId);
+        final decoded = ZipDecoder().decodeBytes(baseApkg);
+
+        final modified = Archive();
+        for (final f in decoded) {
+          if (f.name == 'media') continue;
+          modified.addFile(f);
+        }
+        final payload = utf8.encode('SAFE_AUDIO');
+        modified.addFile(ArchiveFile('0', payload.length, payload));
+        final evilMap = utf8.encode(jsonEncode({'0': '../../escaped.mp3'}));
+        modified.addFile(ArchiveFile('media', evilMap.length, evilMap));
+
+        final evilBytes = ZipEncoder().encode(modified);
+        final destDir = Directory.systemTemp.createTempSync(
+          'repetita_safe_media_',
+        );
+        final destDb = AppDatabase.forTesting(NativeDatabase.memory());
+        try {
+          final destMedia = MediaService(
+            mediaDao: destDb.mediaDao,
+            mediaDirectory: destDir,
+          );
+          final svc = AnkiPackageService(destDb, mediaService: destMedia);
+          await svc.importApkgBytes(evilBytes);
+
+          expect(File('${destDir.path}/escaped.mp3').existsSync(), isTrue);
+          expect(
+            File('${destDir.parent.parent.path}/escaped.mp3').existsSync(),
+            isFalse,
+          );
+        } finally {
+          await destDb.close();
+          if (destDir.existsSync()) destDir.deleteSync(recursive: true);
+        }
+      },
+    );
   });
 }

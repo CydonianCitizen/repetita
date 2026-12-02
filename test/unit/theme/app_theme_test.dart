@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:repetita/src/core/theme/app_theme.dart';
 import 'package:repetita/src/core/theme/font_theme.dart';
 import 'package:repetita/src/features/settings/domain/app_theme_mode.dart';
-import 'package:repetita/src/features/settings/presentation/controllers/theme_mode_controller.dart';
+import 'package:repetita/src/features/settings/presentation/controllers/app_settings_providers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -72,22 +72,22 @@ void main() {
 
       container
           .read(themeModeControllerProvider.notifier)
-          .setThemeMode(AppThemeMode.dark);
+          .setValue(AppThemeMode.dark);
       expect(container.read(themeModeControllerProvider), AppThemeMode.dark);
 
       container
           .read(themeModeControllerProvider.notifier)
-          .setThemeMode(AppThemeMode.amoled);
+          .setValue(AppThemeMode.amoled);
       expect(container.read(themeModeControllerProvider), AppThemeMode.amoled);
 
       container
           .read(themeModeControllerProvider.notifier)
-          .setThemeMode(AppThemeMode.light);
+          .setValue(AppThemeMode.light);
       expect(container.read(themeModeControllerProvider), AppThemeMode.light);
 
       container
           .read(themeModeControllerProvider.notifier)
-          .setThemeMode(AppThemeMode.system);
+          .setValue(AppThemeMode.system);
       expect(container.read(themeModeControllerProvider), AppThemeMode.system);
     });
   });

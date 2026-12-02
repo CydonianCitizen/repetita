@@ -571,5 +571,17 @@
   "cardInfoDue": "Scadenza: {date}",
   "cardInfoLast": "Ultimo: {date}",
   "filterAllFlags": "Tutti i flag",
-  "resetFilters": "Reimposta filtri"
+  "resetFilters": "Reimposta filtri",
+  "studyGesturesTitle": "Gesti touch in studio",
+  "studyGesturesEnabledDesc": "Attivi • Swipe & doppio tocco personalizzati",
+  "studyGesturesDisabledDesc": "Disattivati",
+  "fsrsOptimizerSection": "OTTIMIZZATORE FSRS ON-DEVICE",
+  "notificationsSection": "NOTIFICHE",
+  "replaceExistingData": "Sostituisci dati esistenti",
+  "replaceExistingSubtitle": "Cancella i mazzi esistenti e riparti da zero",
+  "mergeExistingSubtitle": "Mantieni i mazzi esistenti e unisci i dati",
+  "mergingBackupNotice": "Unione dei dati di backup con mazzi e carte esistenti.",
+  "jsonPayloadLabel": "Contenuto JSON",
+  "csvContentLabel": "Contenuto CSV",
+  "tryAdjustingSearch": "Prova a modificare la ricerca o i filtri."
 }

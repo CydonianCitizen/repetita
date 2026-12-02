@@ -36,11 +36,5 @@ void main() {
       expect(idA[14], '5'); // version 5
       expect(['8', '9', 'a', 'b'].contains(idA[19].toLowerCase()), isTrue);
     });
-
-    test('generateDeviceId produces 16 hex characters', () {
-      final devId = SyncIds.generateDeviceId();
-      expect(devId.length, 16);
-      expect(RegExp(r'^[0-9a-f]{16}$').hasMatch(devId), isTrue);
-    });
   });
 }

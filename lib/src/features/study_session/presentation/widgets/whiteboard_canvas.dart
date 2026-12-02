@@ -92,7 +92,8 @@ class WhiteboardCanvas extends ConsumerWidget {
                             return Semantics(
                               button: true,
                               selected: isSelected,
-                              label: 'Ink color #${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}',
+                              label:
+                                  'Ink color #${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}',
                               child: GestureDetector(
                                 key: Key(
                                   'whiteboard_color_${color.toARGB32().toRadixString(16)}',
@@ -195,5 +196,7 @@ class WhiteboardPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant WhiteboardPainter oldDelegate) => true;
+  bool shouldRepaint(covariant WhiteboardPainter oldDelegate) =>
+      strokes != oldDelegate.strokes ||
+      activeStroke != oldDelegate.activeStroke;
 }

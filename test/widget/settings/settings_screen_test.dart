@@ -8,11 +8,8 @@ import 'package:repetita/src/features/settings/data/update_service.dart';
 import 'package:repetita/src/features/settings/domain/animation_level.dart';
 import 'package:repetita/src/features/settings/domain/app_theme_mode.dart';
 import 'package:repetita/src/features/settings/domain/haptic_intensity.dart';
-import 'package:repetita/src/features/settings/presentation/controllers/animation_level_controller.dart';
-import 'package:repetita/src/features/settings/presentation/controllers/haptic_controller.dart';
-import 'package:repetita/src/features/settings/presentation/controllers/locale_controller.dart';
+import 'package:repetita/src/features/settings/presentation/controllers/app_settings_providers.dart';
 import 'package:repetita/src/features/settings/presentation/controllers/reminder_controller.dart';
-import 'package:repetita/src/features/settings/presentation/controllers/theme_mode_controller.dart';
 import 'package:repetita/src/features/settings/presentation/controllers/update_controller.dart';
 import 'package:repetita/src/features/settings/presentation/settings_screen.dart';
 

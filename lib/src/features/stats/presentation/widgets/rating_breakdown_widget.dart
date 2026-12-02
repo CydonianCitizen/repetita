@@ -94,7 +94,7 @@ class RatingBreakdownWidget extends StatelessWidget {
                     label: 'Hard',
                     count: data.hardCount,
                     percentage: hardPct,
-                    color: Colors.orange,
+                    color: colorScheme.tertiary,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -104,7 +104,7 @@ class RatingBreakdownWidget extends StatelessWidget {
                     label: 'Good',
                     count: data.goodCount,
                     percentage: goodPct,
-                    color: Colors.teal,
+                    color: colorScheme.secondary,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -136,12 +136,12 @@ class RatingBreakdownWidget extends StatelessWidget {
                           if (data.hardCount > 0)
                             Expanded(
                               flex: data.hardCount,
-                              child: Container(color: Colors.orange),
+                              child: Container(color: colorScheme.tertiary),
                             ),
                           if (data.goodCount > 0)
                             Expanded(
                               flex: data.goodCount,
-                              child: Container(color: Colors.teal),
+                              child: Container(color: colorScheme.secondary),
                             ),
                           if (data.easyCount > 0)
                             Expanded(

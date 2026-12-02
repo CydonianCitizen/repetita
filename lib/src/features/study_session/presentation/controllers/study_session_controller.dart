@@ -6,7 +6,7 @@ import '../../../../core/algorithms/fsrs/models/fsrs_models.dart';
 import '../../../../core/database/app_database.dart' show Card;
 import '../../../../core/database/database_provider.dart';
 import '../../../cards/domain/card_extensions.dart';
-import '../../../settings/presentation/controllers/auto_bury_siblings_controller.dart';
+import '../../../settings/presentation/controllers/app_settings_providers.dart';
 import '../../../settings/presentation/controllers/fsrs_parameters_controller.dart';
 import '../../../stats/presentation/controllers/stats_controller.dart';
 import '../../domain/models/custom_study_config.dart';

@@ -52,6 +52,29 @@ void main() {
       ); // Ribosome (back) + Chloroplast (back)
     });
 
+    test('filters cards by tag name and escapes SQL LIKE wildcards', () async {
+      final deckId = await db.decksDao.createDeck(name: 'Bio');
+      final taggedCardId = await db.cardsDao.createCard(
+        deckId: deckId,
+        front: 'ATP',
+        back: 'Energy currency',
+      );
+      await db.cardsDao.createCard(
+        deckId: deckId,
+        front: '100% pure',
+        back: 'Exact match',
+      );
+      final tagId = await db.tagsDao.getOrCreateTag('biochemistry');
+      await db.tagsDao.addTagToCard(taggedCardId, tagId);
+
+      final byTag = await db.cardsDao.searchCardsGlobal(query: 'biochem');
+      expect(byTag.map((c) => c.id), equals([taggedCardId]));
+
+      final literalPercent = await db.cardsDao.searchCardsGlobal(query: '%');
+      expect(literalPercent.length, equals(1));
+      expect(literalPercent.first.front, equals('100% pure'));
+    });
+
     test('filters cards by deckId, flag, isSuspended, and due date', () async {
       final deck1 = await db.decksDao.createDeck(name: 'Deck 1');
       final deck2 = await db.decksDao.createDeck(name: 'Deck 2');

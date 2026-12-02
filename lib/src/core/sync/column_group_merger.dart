@@ -3,6 +3,32 @@ import 'package:drift/drift.dart';
 import '../database/app_database.dart';
 import 'sync_event.dart';
 
+class _MergeCache {
+  _MergeCache({
+    required this.tombstones,
+    required this.decks,
+    required this.cards,
+    required this.tags,
+    required this.reviewLogGlobalIds,
+  });
+
+  final Map<String, String> tombstones;
+  final Map<String, ({int id, String updatedHlc})> decks;
+  final Map<
+    String,
+    ({
+      int id,
+      int deckId,
+      String deckGlobalId,
+      String contentHlc,
+      String scheduleHlc,
+    })
+  >
+  cards;
+  final Map<String, ({int id, String updatedHlc})> tags;
+  final Set<String> reviewLogGlobalIds;
+}
+
 /// Implements Column-Group Last-Write-Wins (LWW) conflict resolution
 /// using dual Hybrid Logical Clocks (contentHlc vs scheduleHlc).
 ///
@@ -16,59 +42,128 @@ class ColumnGroupMerger {
 
   /// Applies a batch of sync events in a single atomic database transaction.
   Future<void> mergeEvents(List<SyncEvent> events) async {
+    if (events.isEmpty) return;
     await db.transaction(() async {
+      final cache = await _preloadCache();
       for (final event in events) {
-        await applyEvent(event);
+        await _applyEvent(event, cache: cache);
       }
     });
   }
 
   /// Dispatches and applies a single sync event based on its runtime type.
-  Future<void> applyEvent(SyncEvent event) async {
+  Future<void> applyEvent(SyncEvent event) => _applyEvent(event);
+
+  /// Merges a tombstone record. If the entity exists locally, it is deleted.
+  Future<void> applyTombstone(TombstoneSyncEvent event) =>
+      _applyTombstone(event);
+
+  /// Merges a Deck with HLC comparison.
+  Future<void> applyDeck(DeckSyncEvent event) => _applyDeck(event);
+
+  /// Merges a Card using dual HLC Column-Group LWW.
+  Future<void> applyCard(CardSyncEvent event) => _applyCard(event);
+
+  /// Merges a Tag record with HLC comparison.
+  Future<void> applyTag(TagSyncEvent event) => _applyTag(event);
+
+  /// Merges a CardTag association.
+  Future<void> applyCardTag(CardTagSyncEvent event) => _applyCardTag(event);
+
+  /// Merges an immutable ReviewLog event (pure set union).
+  Future<void> applyReviewLog(ReviewLogSyncEvent event) =>
+      _applyReviewLog(event);
+
+  Future<_MergeCache> _preloadCache() async {
+    final tombstones = await db.select(db.syncTombstones).get();
+    final decks = await db.select(db.decks).get();
+    final cards = await db.select(db.cards).get();
+    final tags = await db.select(db.tags).get();
+    final revlogRows = await (db.selectOnly(
+      db.reviewLogs,
+    )..addColumns([db.reviewLogs.globalId])).get();
+
+    return _MergeCache(
+      tombstones: {for (final t in tombstones) t.globalId: t.deletedHlc},
+      decks: {
+        for (final d in decks)
+          if (d.globalId.isNotEmpty)
+            d.globalId: (id: d.id, updatedHlc: d.updatedHlc),
+      },
+      cards: {
+        for (final c in cards)
+          if (c.globalId.isNotEmpty)
+            c.globalId: (
+              id: c.id,
+              deckId: c.deckId,
+              deckGlobalId: c.deckGlobalId,
+              contentHlc: c.contentHlc,
+              scheduleHlc: c.scheduleHlc,
+            ),
+      },
+      tags: {
+        for (final t in tags)
+          if (t.globalId.isNotEmpty)
+            t.globalId: (id: t.id, updatedHlc: t.updatedHlc),
+      },
+      reviewLogGlobalIds: {
+        for (final r in revlogRows)
+          if ((r.read(db.reviewLogs.globalId) ?? '').isNotEmpty)
+            r.read(db.reviewLogs.globalId)!,
+      },
+    );
+  }
+
+  Future<void> _applyEvent(SyncEvent event, {_MergeCache? cache}) async {
     switch (event) {
       case EpochHeaderSyncEvent e:
         for (final t in e.tombstones) {
-          await applyTombstone(t);
+          await _applyTombstone(t, cache: cache);
         }
         for (final d in e.decks) {
-          await applyDeck(d);
+          await _applyDeck(d, cache: cache);
         }
         for (final tag in e.tags) {
-          await applyTag(tag);
+          await _applyTag(tag, cache: cache);
         }
         for (final c in e.cards) {
-          await applyCard(c);
+          await _applyCard(c, cache: cache);
         }
         for (final ct in e.cardTags) {
-          await applyCardTag(ct);
+          await _applyCardTag(ct, cache: cache);
         }
         for (final r in e.reviewLogs) {
-          await applyReviewLog(r);
+          await _applyReviewLog(r, cache: cache);
         }
       case CardSyncEvent c:
-        await applyCard(c);
+        await _applyCard(c, cache: cache);
       case DeckSyncEvent d:
-        await applyDeck(d);
+        await _applyDeck(d, cache: cache);
       case TagSyncEvent t:
-        await applyTag(t);
+        await _applyTag(t, cache: cache);
       case CardTagSyncEvent ct:
-        await applyCardTag(ct);
+        await _applyCardTag(ct, cache: cache);
       case ReviewLogSyncEvent r:
-        await applyReviewLog(r);
+        await _applyReviewLog(r, cache: cache);
       case TombstoneSyncEvent t:
-        await applyTombstone(t);
+        await _applyTombstone(t, cache: cache);
     }
   }
 
-  /// Merges a tombstone record. If the entity exists locally, it is deleted.
-  Future<void> applyTombstone(TombstoneSyncEvent event) async {
+  Future<void> _applyTombstone(
+    TombstoneSyncEvent event, {
+    _MergeCache? cache,
+  }) async {
     await db.advanceHlcFromRemote(event.deletedHlc);
-    final existing = await (db.select(
-      db.syncTombstones,
-    )..where((t) => t.globalId.equals(event.globalId))).getSingleOrNull();
+    final existingDeletedHlc = cache != null
+        ? cache.tombstones[event.globalId]
+        : (await (db.select(db.syncTombstones)
+                    ..where((t) => t.globalId.equals(event.globalId)))
+                  .getSingleOrNull())
+              ?.deletedHlc;
 
-    if (existing != null &&
-        existing.deletedHlc.compareTo(event.deletedHlc) >= 0) {
+    if (existingDeletedHlc != null &&
+        existingDeletedHlc.compareTo(event.deletedHlc) >= 0) {
       return; // Local tombstone is newer or equal
     }
 
@@ -81,6 +176,7 @@ class ColumnGroupMerger {
             entityType: Value(event.entityType),
           ),
         );
+    cache?.tombstones[event.globalId] = event.deletedHlc;
 
     // Physical purge of tombstoned entity locally
     switch (event.entityType) {
@@ -88,34 +184,44 @@ class ColumnGroupMerger {
         await (db.delete(
           db.cards,
         )..where((t) => t.globalId.equals(event.globalId))).go();
+        cache?.cards.remove(event.globalId);
       case 1: // Deck
         await (db.delete(
           db.decks,
         )..where((t) => t.globalId.equals(event.globalId))).go();
+        cache?.decks.remove(event.globalId);
+        cache?.cards.removeWhere((_, c) => c.deckGlobalId == event.globalId);
       case 2: // Tag
         await (db.delete(
           db.tags,
         )..where((t) => t.globalId.equals(event.globalId))).go();
+        cache?.tags.remove(event.globalId);
     }
   }
 
-  /// Merges a Deck with HLC comparison.
-  Future<void> applyDeck(DeckSyncEvent event) async {
+  Future<void> _applyDeck(DeckSyncEvent event, {_MergeCache? cache}) async {
     await db.advanceHlcFromRemote(event.updatedHlc);
-    final tombstone = await (db.select(
-      db.syncTombstones,
-    )..where((t) => t.globalId.equals(event.globalId))).getSingleOrNull();
-    if (tombstone != null &&
-        tombstone.deletedHlc.compareTo(event.updatedHlc) >= 0) {
+    final tombstoneHlc = cache != null
+        ? cache.tombstones[event.globalId]
+        : (await (db.select(db.syncTombstones)
+                    ..where((t) => t.globalId.equals(event.globalId)))
+                  .getSingleOrNull())
+              ?.deletedHlc;
+    if (tombstoneHlc != null && tombstoneHlc.compareTo(event.updatedHlc) >= 0) {
       return; // Deck was deleted
     }
 
-    final existing = await (db.select(
-      db.decks,
-    )..where((t) => t.globalId.equals(event.globalId))).getSingleOrNull();
+    final existing = cache != null
+        ? cache.decks[event.globalId]
+        : await (db.select(db.decks)
+                ..where((t) => t.globalId.equals(event.globalId)))
+              .getSingleOrNull()
+              .then(
+                (d) => d == null ? null : (id: d.id, updatedHlc: d.updatedHlc),
+              );
 
     if (existing == null) {
-      await db
+      final id = await db
           .into(db.decks)
           .insert(
             DecksCompanion.insert(
@@ -127,6 +233,7 @@ class ColumnGroupMerger {
               updatedHlc: Value(event.updatedHlc),
             ),
           );
+      cache?.decks[event.globalId] = (id: id, updatedHlc: event.updatedHlc);
     } else if (event.updatedHlc.compareTo(existing.updatedHlc) > 0) {
       await (db.update(db.decks)..where((t) => t.id.equals(existing.id))).write(
         DecksCompanion(
@@ -137,57 +244,82 @@ class ColumnGroupMerger {
           updatedHlc: Value(event.updatedHlc),
         ),
       );
+      cache?.decks[event.globalId] = (
+        id: existing.id,
+        updatedHlc: event.updatedHlc,
+      );
     }
   }
 
-  /// Merges a Card using dual HLC Column-Group LWW.
-  Future<void> applyCard(CardSyncEvent event) async {
+  Future<void> _applyCard(CardSyncEvent event, {_MergeCache? cache}) async {
     await db.advanceHlcFromRemote(event.contentHlc);
     await db.advanceHlcFromRemote(event.scheduleHlc);
-    final tombstone = await (db.select(
-      db.syncTombstones,
-    )..where((t) => t.globalId.equals(event.globalId))).getSingleOrNull();
-    if (tombstone != null &&
-        tombstone.deletedHlc.compareTo(event.contentHlc) >= 0) {
+    final tombstoneHlc = cache != null
+        ? cache.tombstones[event.globalId]
+        : (await (db.select(db.syncTombstones)
+                    ..where((t) => t.globalId.equals(event.globalId)))
+                  .getSingleOrNull())
+              ?.deletedHlc;
+    if (tombstoneHlc != null && tombstoneHlc.compareTo(event.contentHlc) >= 0) {
       return; // Card was deleted
     }
 
-    final existing = await (db.select(
-      db.cards,
-    )..where((t) => t.globalId.equals(event.globalId))).getSingleOrNull();
+    final existing = cache != null
+        ? cache.cards[event.globalId]
+        : await (db.select(db.cards)
+                ..where((t) => t.globalId.equals(event.globalId)))
+              .getSingleOrNull()
+              .then(
+                (c) => c == null
+                    ? null
+                    : (
+                        id: c.id,
+                        deckId: c.deckId,
+                        deckGlobalId: c.deckGlobalId,
+                        contentHlc: c.contentHlc,
+                        scheduleHlc: c.scheduleHlc,
+                      ),
+              );
 
     if (existing == null) {
       // Resolve deck foreign key
-      var localDeck = await (db.select(
-        db.decks,
-      )..where((t) => t.globalId.equals(event.deckGlobalId))).getSingleOrNull();
+      int? localDeckId = cache != null
+          ? cache.decks[event.deckGlobalId]?.id
+          : (await (db.select(db.decks)
+                      ..where((t) => t.globalId.equals(event.deckGlobalId)))
+                    .getSingleOrNull())
+                ?.id;
 
-      if (localDeck == null) {
-        // Fallback to first available deck if peer deck has not arrived
-        final allDecks = await db.select(db.decks).get();
-        if (allDecks.isNotEmpty) {
-          localDeck = allDecks.first;
+      if (localDeckId == null) {
+        if (cache != null && cache.decks.isNotEmpty) {
+          localDeckId = cache.decks.values.first.id;
         } else {
-          final id = await db
-              .into(db.decks)
-              .insert(
-                DecksCompanion.insert(
-                  name: 'Default',
-                  globalId: Value(event.deckGlobalId),
-                  updatedHlc: Value(event.contentHlc),
-                ),
-              );
-          localDeck = await (db.select(
-            db.decks,
-          )..where((t) => t.id.equals(id))).getSingle();
+          final allDecks = await db.select(db.decks).get();
+          if (allDecks.isNotEmpty) {
+            localDeckId = allDecks.first.id;
+          } else {
+            localDeckId = await db
+                .into(db.decks)
+                .insert(
+                  DecksCompanion.insert(
+                    name: 'Default',
+                    globalId: Value(event.deckGlobalId),
+                    updatedHlc: Value(event.contentHlc),
+                  ),
+                );
+            cache?.decks[event.deckGlobalId] = (
+              id: localDeckId,
+              updatedHlc: event.contentHlc,
+            );
+          }
         }
       }
 
-      await db
+      final cardId = await db
           .into(db.cards)
           .insert(
             CardsCompanion.insert(
-              deckId: localDeck.id,
+              deckId: localDeckId,
               deckGlobalId: Value(event.deckGlobalId),
               front: event.front,
               back: event.back,
@@ -209,6 +341,13 @@ class ColumnGroupMerger {
               scheduleHlc: Value(event.scheduleHlc),
             ),
           );
+      cache?.cards[event.globalId] = (
+        id: cardId,
+        deckId: localDeckId,
+        deckGlobalId: event.deckGlobalId,
+        contentHlc: event.contentHlc,
+        scheduleHlc: event.scheduleHlc,
+      );
       return;
     }
 
@@ -223,19 +362,26 @@ class ColumnGroupMerger {
     }
 
     CardsCompanion companion = const CardsCompanion();
+    var newDeckId = existing.deckId;
+    var newDeckGlobalId = existing.deckGlobalId;
+    var newContentHlc = existing.contentHlc;
+    var newScheduleHlc = existing.scheduleHlc;
 
     if (shouldUpdateContent) {
-      var newDeckId = existing.deckId;
       if (event.deckGlobalId != existing.deckGlobalId &&
           event.deckGlobalId.isNotEmpty) {
-        final targetDeck =
-            await (db.select(db.decks)
-                  ..where((t) => t.globalId.equals(event.deckGlobalId)))
-                .getSingleOrNull();
-        if (targetDeck != null) {
-          newDeckId = targetDeck.id;
+        final targetDeckId = cache != null
+            ? cache.decks[event.deckGlobalId]?.id
+            : (await (db.select(db.decks)
+                        ..where((t) => t.globalId.equals(event.deckGlobalId)))
+                      .getSingleOrNull())
+                  ?.id;
+        if (targetDeckId != null) {
+          newDeckId = targetDeckId;
         }
       }
+      newDeckGlobalId = event.deckGlobalId;
+      newContentHlc = event.contentHlc;
 
       companion = companion.copyWith(
         deckId: Value(newDeckId),
@@ -249,6 +395,7 @@ class ColumnGroupMerger {
     }
 
     if (shouldUpdateSchedule) {
+      newScheduleHlc = event.scheduleHlc;
       companion = companion.copyWith(
         state: Value(event.state),
         stability: Value(event.stability),
@@ -268,25 +415,38 @@ class ColumnGroupMerger {
     await (db.update(
       db.cards,
     )..where((t) => t.id.equals(existing.id))).write(companion);
+    cache?.cards[event.globalId] = (
+      id: existing.id,
+      deckId: newDeckId,
+      deckGlobalId: newDeckGlobalId,
+      contentHlc: newContentHlc,
+      scheduleHlc: newScheduleHlc,
+    );
   }
 
-  /// Merges a Tag record with HLC comparison.
-  Future<void> applyTag(TagSyncEvent event) async {
+  Future<void> _applyTag(TagSyncEvent event, {_MergeCache? cache}) async {
     await db.advanceHlcFromRemote(event.updatedHlc);
-    final tombstone = await (db.select(
-      db.syncTombstones,
-    )..where((t) => t.globalId.equals(event.globalId))).getSingleOrNull();
-    if (tombstone != null &&
-        tombstone.deletedHlc.compareTo(event.updatedHlc) >= 0) {
+    final tombstoneHlc = cache != null
+        ? cache.tombstones[event.globalId]
+        : (await (db.select(db.syncTombstones)
+                    ..where((t) => t.globalId.equals(event.globalId)))
+                  .getSingleOrNull())
+              ?.deletedHlc;
+    if (tombstoneHlc != null && tombstoneHlc.compareTo(event.updatedHlc) >= 0) {
       return;
     }
 
-    final existing = await (db.select(
-      db.tags,
-    )..where((t) => t.globalId.equals(event.globalId))).getSingleOrNull();
+    final existing = cache != null
+        ? cache.tags[event.globalId]
+        : await (db.select(db.tags)
+                ..where((t) => t.globalId.equals(event.globalId)))
+              .getSingleOrNull()
+              .then(
+                (t) => t == null ? null : (id: t.id, updatedHlc: t.updatedHlc),
+              );
 
     if (existing == null) {
-      await db
+      final id = await db
           .into(db.tags)
           .insert(
             TagsCompanion.insert(
@@ -296,6 +456,7 @@ class ColumnGroupMerger {
               updatedHlc: Value(event.updatedHlc),
             ),
           );
+      cache?.tags[event.globalId] = (id: id, updatedHlc: event.updatedHlc);
     } else if (event.updatedHlc.compareTo(existing.updatedHlc) > 0) {
       await (db.update(db.tags)..where((t) => t.id.equals(existing.id))).write(
         TagsCompanion(
@@ -304,26 +465,38 @@ class ColumnGroupMerger {
           updatedHlc: Value(event.updatedHlc),
         ),
       );
+      cache?.tags[event.globalId] = (
+        id: existing.id,
+        updatedHlc: event.updatedHlc,
+      );
     }
   }
 
-  /// Merges a CardTag association.
-  Future<void> applyCardTag(CardTagSyncEvent event) async {
+  Future<void> _applyCardTag(
+    CardTagSyncEvent event, {
+    _MergeCache? cache,
+  }) async {
     await db.advanceHlcFromRemote(event.updatedHlc);
-    final card = await (db.select(
-      db.cards,
-    )..where((t) => t.globalId.equals(event.cardGlobalId))).getSingleOrNull();
-    final tag = await (db.select(
-      db.tags,
-    )..where((t) => t.globalId.equals(event.tagGlobalId))).getSingleOrNull();
+    final cardId = cache != null
+        ? cache.cards[event.cardGlobalId]?.id
+        : (await (db.select(db.cards)
+                    ..where((t) => t.globalId.equals(event.cardGlobalId)))
+                  .getSingleOrNull())
+              ?.id;
+    final tagId = cache != null
+        ? cache.tags[event.tagGlobalId]?.id
+        : (await (db.select(db.tags)
+                    ..where((t) => t.globalId.equals(event.tagGlobalId)))
+                  .getSingleOrNull())
+              ?.id;
 
-    if (card != null && tag != null) {
+    if (cardId != null && tagId != null) {
       await db
           .into(db.cardTags)
           .insert(
             CardTagsCompanion.insert(
-              cardId: card.id,
-              tagId: tag.id,
+              cardId: cardId,
+              tagId: tagId,
               cardGlobalId: Value(event.cardGlobalId),
               tagGlobalId: Value(event.tagGlobalId),
               updatedHlc: Value(event.updatedHlc),
@@ -333,24 +506,31 @@ class ColumnGroupMerger {
     }
   }
 
-  /// Merges an immutable ReviewLog event (pure set union).
-  Future<void> applyReviewLog(ReviewLogSyncEvent event) async {
-    // Check if log already imported
-    final existing = await (db.select(
-      db.reviewLogs,
-    )..where((t) => t.globalId.equals(event.globalId))).getSingleOrNull();
-    if (existing != null) return;
+  Future<void> _applyReviewLog(
+    ReviewLogSyncEvent event, {
+    _MergeCache? cache,
+  }) async {
+    final alreadyExists = cache != null
+        ? cache.reviewLogGlobalIds.contains(event.globalId)
+        : (await (db.select(db.reviewLogs)
+                    ..where((t) => t.globalId.equals(event.globalId)))
+                  .getSingleOrNull()) !=
+              null;
+    if (alreadyExists) return;
 
-    final card = await (db.select(
-      db.cards,
-    )..where((t) => t.globalId.equals(event.cardGlobalId))).getSingleOrNull();
-    if (card == null) return; // Cannot attach to missing card
+    final cardId = cache != null
+        ? cache.cards[event.cardGlobalId]?.id
+        : (await (db.select(db.cards)
+                    ..where((t) => t.globalId.equals(event.cardGlobalId)))
+                  .getSingleOrNull())
+              ?.id;
+    if (cardId == null) return; // Cannot attach to missing card
 
     await db
         .into(db.reviewLogs)
         .insert(
           ReviewLogsCompanion.insert(
-            cardId: card.id,
+            cardId: cardId,
             rating: event.rating,
             state: event.state,
             due: event.due,
@@ -365,5 +545,6 @@ class ColumnGroupMerger {
             cardGlobalId: Value(event.cardGlobalId),
           ),
         );
+    cache?.reviewLogGlobalIds.add(event.globalId);
   }
 }

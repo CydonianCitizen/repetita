@@ -118,7 +118,8 @@ class StudySessionDao extends DatabaseAccessor<AppDatabase>
     required ReviewLogSnapshot logSnapshot,
   }) {
     return transaction(() async {
-      final hlc = (await attachedDatabase.nextHlc(logSnapshot.reviewedAt)).pack();
+      final hlc = (await attachedDatabase.nextHlc(logSnapshot.reviewedAt))
+          .pack();
       final card = await (select(
         cards,
       )..where((t) => t.id.equals(cardId))).getSingleOrNull();

@@ -68,10 +68,7 @@ class FileBasedSyncService {
             int.tryParse(await db.getSetting(_lastPushedRevlogIdKey) ?? '0') ??
             0;
         if (maxRevlogId > lastRevlogId) {
-          await db.setSetting(
-            _lastPushedRevlogIdKey,
-            maxRevlogId.toString(),
-          );
+          await db.setSetting(_lastPushedRevlogIdKey, maxRevlogId.toString());
         }
       }
 
@@ -104,9 +101,12 @@ class FileBasedSyncService {
     if (fileSize == 0) return 0;
 
     int fromOffset = cursor?.byteOffset ?? 0;
-    // If remote file shrunk (compaction happened), restart from offset 0
-    if (cursor != null && fileSize < cursor.byteOffset) {
-      fromOffset = 0;
+    // Restart from 0 when remote compacted (shorter file or epoch generation changed).
+    if (cursor != null && fromOffset > 0) {
+      final peerGen = await storage.readPeerEpochGen(peerId);
+      if (fileSize < fromOffset || (peerGen != null && peerGen != cursor.gen)) {
+        fromOffset = 0;
+      }
     }
 
     final readResult = await storage.readPeerEvents(
@@ -161,29 +161,51 @@ class FileBasedSyncService {
     await storage.appendOwnEvent(jsonEncode(event.toJson()));
   }
 
-  /// Emits a tombstone when a card, deck, or tag is deleted locally.
-  Future<void> emitTombstone({
-    required String globalId,
-    required String deletedHlc,
-    required int entityType,
-  }) async {
-    // Record in local tombstone table first
-    await db
-        .into(db.syncTombstones)
-        .insertOnConflictUpdate(
-          SyncTombstonesCompanion(
-            globalId: Value(globalId),
-            deletedHlc: Value(deletedHlc),
-            entityType: Value(entityType),
-          ),
-        );
-
-    final event = TombstoneSyncEvent(
-      globalId: globalId,
-      deletedHlc: deletedHlc,
-      entityType: entityType,
+  Future<
+    ({
+      List<Deck> decks,
+      List<Card> cards,
+      List<Tag> tags,
+      List<CardTag> cardTags,
+      List<ReviewLog> reviewLogs,
+      List<SyncTombstone> tombstones,
+    })
+  >
+  _loadSyncableTables({int? minReviewLogId}) async {
+    final decks = await (db.select(
+      db.decks,
+    )..where((t) => t.globalId.equals('').not())).get();
+    final cards = await (db.select(
+      db.cards,
+    )..where((t) => t.globalId.equals('').not())).get();
+    final tags = await (db.select(
+      db.tags,
+    )..where((t) => t.globalId.equals('').not())).get();
+    final cardTags =
+        await (db.select(db.cardTags)..where(
+              (t) =>
+                  t.cardGlobalId.equals('').not() &
+                  t.tagGlobalId.equals('').not(),
+            ))
+            .get();
+    final reviewLogs =
+        await (db.select(db.reviewLogs)..where((t) {
+              final base =
+                  t.globalId.equals('').not() & t.cardGlobalId.equals('').not();
+              return minReviewLogId != null
+                  ? base & t.id.isBiggerThanValue(minReviewLogId)
+                  : base;
+            }))
+            .get();
+    final tombstones = await db.select(db.syncTombstones).get();
+    return (
+      decks: decks,
+      cards: cards,
+      tags: tags,
+      cardTags: cardTags,
+      reviewLogs: reviewLogs,
+      tombstones: tombstones,
     );
-    await emitLocalEvent(event);
   }
 
   Future<void> _pushLocalChangesOrCompact() async {
@@ -206,7 +228,7 @@ class FileBasedSyncService {
           hlc.endsWith(':$dbDeviceId')) {
         return true;
       }
-      return lastHlc.isEmpty;
+      return false;
     }
 
     var maxHlc = lastHlc;
@@ -214,67 +236,46 @@ class FileBasedSyncService {
       if (hlc.compareTo(maxHlc) > 0) maxHlc = hlc;
     }
 
-    final decks = await (db.select(
-      db.decks,
-    )..where((t) => t.globalId.equals('').not())).get();
-    for (final d in decks) {
+    final data = await _loadSyncableTables(minReviewLogId: lastRevlogId);
+
+    for (final d in data.decks) {
       if (isOwnOrNewerHlc(d.updatedHlc)) {
         await emitLocalEvent(_toDeckEvent(d));
         trackHlc(d.updatedHlc);
       }
     }
 
-    final tags = await (db.select(
-      db.tags,
-    )..where((t) => t.globalId.equals('').not())).get();
-    for (final t in tags) {
+    for (final t in data.tags) {
       if (isOwnOrNewerHlc(t.updatedHlc)) {
         await emitLocalEvent(_toTagEvent(t));
         trackHlc(t.updatedHlc);
       }
     }
 
-    final cards = await (db.select(
-      db.cards,
-    )..where((t) => t.globalId.equals('').not())).get();
-    for (final c in cards) {
-      if (isOwnOrNewerHlc(c.contentHlc) || isOwnOrNewerHlc(c.scheduleHlc)) {
+    for (final c in data.cards) {
+      final contentNewer = isOwnOrNewerHlc(c.contentHlc);
+      final scheduleNewer = isOwnOrNewerHlc(c.scheduleHlc);
+      if (contentNewer || scheduleNewer) {
         await emitLocalEvent(_toCardEvent(c));
-        if (isOwnOrNewerHlc(c.contentHlc)) trackHlc(c.contentHlc);
-        if (isOwnOrNewerHlc(c.scheduleHlc)) trackHlc(c.scheduleHlc);
+        if (contentNewer) trackHlc(c.contentHlc);
+        if (scheduleNewer) trackHlc(c.scheduleHlc);
       }
     }
 
-    final cardTags = await (db.select(db.cardTags)
-          ..where(
-            (t) =>
-                t.cardGlobalId.equals('').not() &
-                t.tagGlobalId.equals('').not(),
-          ))
-        .get();
-    for (final ct in cardTags) {
+    for (final ct in data.cardTags) {
       if (isOwnOrNewerHlc(ct.updatedHlc)) {
         await emitLocalEvent(_toCardTagEvent(ct));
         trackHlc(ct.updatedHlc);
       }
     }
 
-    final reviewLogs = await (db.select(db.reviewLogs)
-          ..where(
-            (t) =>
-                t.id.isBiggerThanValue(lastRevlogId) &
-                t.globalId.equals('').not() &
-                t.cardGlobalId.equals('').not(),
-          ))
-        .get();
     var maxRevlogId = lastRevlogId;
-    for (final r in reviewLogs) {
+    for (final r in data.reviewLogs) {
       await emitLocalEvent(_toReviewLogEvent(r));
       if (r.id > maxRevlogId) maxRevlogId = r.id;
     }
 
-    final tombstones = await db.select(db.syncTombstones).get();
-    for (final tb in tombstones) {
+    for (final tb in data.tombstones) {
       if (isOwnOrNewerHlc(tb.deletedHlc)) {
         await emitLocalEvent(_toTombstoneEvent(tb));
         trackHlc(tb.deletedHlc);
@@ -308,56 +309,36 @@ class FileBasedSyncService {
       if (hlc.compareTo(maxHlc) > 0) maxHlc = hlc;
     }
 
-    final allDecks = await (db.select(
-      db.decks,
-    )..where((t) => t.globalId.equals('').not())).get();
-    final deckEvents = allDecks.map((d) {
+    final data = await _loadSyncableTables();
+
+    final deckEvents = data.decks.map((d) {
       trackHlc(d.updatedHlc);
       return _toDeckEvent(d);
     }).toList();
 
-    final allCards = await (db.select(
-      db.cards,
-    )..where((t) => t.globalId.equals('').not())).get();
-    final cardEvents = allCards.map((c) {
+    final cardEvents = data.cards.map((c) {
       trackHlc(c.contentHlc);
       trackHlc(c.scheduleHlc);
       return _toCardEvent(c);
     }).toList();
 
-    final allTags = await (db.select(
-      db.tags,
-    )..where((t) => t.globalId.equals('').not())).get();
-    final tagEvents = allTags.map((t) {
+    final tagEvents = data.tags.map((t) {
       trackHlc(t.updatedHlc);
       return _toTagEvent(t);
     }).toList();
 
-    final allCardTags = await (db.select(db.cardTags)
-          ..where(
-            (t) =>
-                t.cardGlobalId.equals('').not() &
-                t.tagGlobalId.equals('').not(),
-          ))
-        .get();
-    final cardTagEvents = allCardTags.map((ct) {
+    final cardTagEvents = data.cardTags.map((ct) {
       trackHlc(ct.updatedHlc);
       return _toCardTagEvent(ct);
     }).toList();
 
-    final allReviewLogs = await (db.select(db.reviewLogs)
-          ..where(
-            (t) => t.globalId.equals('').not() & t.cardGlobalId.equals('').not(),
-          ))
-        .get();
     var maxRevlogId = 0;
-    final reviewLogEvents = allReviewLogs.map((r) {
+    final reviewLogEvents = data.reviewLogs.map((r) {
       if (r.id > maxRevlogId) maxRevlogId = r.id;
       return _toReviewLogEvent(r);
     }).toList();
 
-    final allTombstones = await db.select(db.syncTombstones).get();
-    final tombstoneEvents = allTombstones.map((t) {
+    final tombstoneEvents = data.tombstones.map((t) {
       trackHlc(t.deletedHlc);
       return _toTombstoneEvent(t);
     }).toList();

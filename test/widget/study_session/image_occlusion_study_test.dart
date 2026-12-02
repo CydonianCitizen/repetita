@@ -10,7 +10,9 @@ import 'package:path/path.dart' as p;
 import 'package:repetita/src/core/algorithms/image_occlusion/image_occlusion_box.dart';
 import 'package:repetita/src/core/algorithms/image_occlusion/image_occlusion_parser.dart';
 import 'package:repetita/src/core/database/app_database.dart' hide Card;
-import 'package:repetita/src/core/database/app_database.dart' as db_model show Card;
+import 'package:repetita/src/core/database/app_database.dart'
+    as db_model
+    show Card;
 import 'package:repetita/src/core/database/database_provider.dart';
 import 'package:repetita/src/core/l10n/generated/app_localizations.dart';
 import 'package:repetita/src/features/media/data/services/media_service.dart';

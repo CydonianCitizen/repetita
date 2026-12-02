@@ -2563,6 +2563,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reset filters'**
   String get resetFilters;
+
+  /// No description provided for @studyGesturesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Study touch gestures'**
+  String get studyGesturesTitle;
+
+  /// No description provided for @studyGesturesEnabledDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled • Custom swipe & double-tap'**
+  String get studyGesturesEnabledDesc;
+
+  /// No description provided for @studyGesturesDisabledDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get studyGesturesDisabledDesc;
+
+  /// No description provided for @fsrsOptimizerSection.
+  ///
+  /// In en, this message translates to:
+  /// **'FSRS OPTIMIZER ON-DEVICE'**
+  String get fsrsOptimizerSection;
+
+  /// No description provided for @notificationsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'NOTIFICATIONS'**
+  String get notificationsSection;
+
+  /// No description provided for @replaceExistingData.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace existing data'**
+  String get replaceExistingData;
+
+  /// No description provided for @replaceExistingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase existing decks and start fresh'**
+  String get replaceExistingSubtitle;
+
+  /// No description provided for @mergeExistingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep existing decks and merge data'**
+  String get mergeExistingSubtitle;
+
+  /// No description provided for @mergingBackupNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Merging backup data with existing decks and cards.'**
+  String get mergingBackupNotice;
+
+  /// No description provided for @jsonPayloadLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'JSON Payload'**
+  String get jsonPayloadLabel;
+
+  /// No description provided for @csvContentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV Content'**
+  String get csvContentLabel;
+
+  /// No description provided for @tryAdjustingSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Try adjusting your search query or filter chips.'**
+  String get tryAdjustingSearch;
 }
 
 class _AppLocalizationsDelegate

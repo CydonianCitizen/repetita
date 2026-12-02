@@ -17,8 +17,8 @@ import '../../../cards/presentation/widgets/card_content_renderer.dart';
 import 'image_occlusion_card_view.dart';
 import '../../../media/presentation/widgets/media_image_widget.dart';
 import '../../../media/utils/media_content_renderer.dart';
-import '../../../settings/presentation/controllers/animation_level_controller.dart';
-import '../controllers/type_in_controller.dart';
+import '../../../settings/presentation/controllers/app_settings_providers.dart';
+import '../controllers/study_settings_providers.dart';
 
 class FlipCardView extends ConsumerStatefulWidget {
   const FlipCardView({

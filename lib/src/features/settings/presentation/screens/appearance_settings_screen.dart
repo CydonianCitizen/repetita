@@ -8,10 +8,7 @@ import '../../domain/animation_level.dart';
 import '../../domain/app_theme_mode.dart';
 import '../../domain/haptic_intensity.dart';
 import '../../domain/refresh_rate_preference.dart';
-import '../controllers/animation_level_controller.dart';
-import '../controllers/haptic_controller.dart';
-import '../controllers/refresh_rate_controller.dart';
-import '../controllers/theme_mode_controller.dart';
+import '../controllers/app_settings_providers.dart';
 import '../dialogs/refresh_rate_dialog.dart';
 import '../dialogs/theme_selector_dialog.dart';
 import '../widgets/level_slider.dart';
@@ -65,7 +62,7 @@ class _AppearanceSettingsScreenState
   }
 
   void _triggerMotionPreview(AnimationLevel level) {
-    if (level.isReduced) {
+    if (level.isReduced || MediaQuery.disableAnimationsOf(context)) {
       return;
     }
     _previewAnimController.forward(from: 0.0);
@@ -276,7 +273,7 @@ class _AppearanceSettingsScreenState
                             );
                             ref
                                 .read(animationLevelControllerProvider.notifier)
-                                .setLevel(newLevel);
+                                .setValue(newLevel);
                             _triggerMotionPreview(newLevel);
                           },
                         ),
@@ -475,7 +472,7 @@ class _AppearanceSettingsScreenState
                                   .read(
                                     hapticFeedbackControllerProvider.notifier,
                                   )
-                                  .setIntensity(newIntensity);
+                                  .setValue(newIntensity);
                               ref
                                   .read(hapticServiceProvider)
                                   .triggerTest(newIntensity);

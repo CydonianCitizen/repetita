@@ -117,7 +117,7 @@ class DeckCardTile extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         if (card.isCloze)
-                          _BadgeChip(
+                          CardBadgeChip(
                             label:
                                 l10n?.clozeBadge(card.activeClozeIndex) ??
                                 'Cloze c${card.activeClozeIndex}',
@@ -127,13 +127,13 @@ class DeckCardTile extends StatelessWidget {
                             foregroundColor: scheme.onPrimaryContainer,
                           ),
                         if (card.isSuspended)
-                          _BadgeChip(
+                          CardBadgeChip(
                             label: l10n?.suspendedBadge ?? 'Suspended',
                             backgroundColor: scheme.errorContainer,
                             foregroundColor: scheme.onErrorContainer,
                           ),
                         if (card.isBuried(now))
-                          _BadgeChip(
+                          CardBadgeChip(
                             label: l10n?.buriedBadge ?? 'Buried',
                             backgroundColor: scheme.tertiaryContainer,
                             foregroundColor: scheme.onTertiaryContainer,
@@ -144,7 +144,7 @@ class DeckCardTile extends StatelessWidget {
                             size: 16,
                             color: getCardFlagColor(card.flag),
                           ),
-                        _BadgeChip(
+                        CardBadgeChip(
                           label: cardStateName(card.state, l10n),
                           backgroundColor: scheme
                               .cardStateColor(card.state)
@@ -189,8 +189,7 @@ class DeckCardTile extends StatelessWidget {
                                 l10n?.resetProgress ?? 'Reset Progress',
                               ),
                               content: Text(
-                                l10n?.resetProgressConfirmation ??
-                                    'Are you sure you want to reset this card\'s SRS progress? It will become a new card, but review logs are kept.',
+                                l10n?.resetProgressConfirmation ?? 'Are you sure you want to reset this card\'s SRS progress? It will become a new card, but review logs are kept.',
                               ),
                               actions: [
                                 TextButton(
@@ -464,36 +463,6 @@ class DeckCardTile extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BadgeChip extends StatelessWidget {
-  const _BadgeChip({
-    required this.label,
-    required this.backgroundColor,
-    required this.foregroundColor,
-  });
-
-  final String label;
-  final Color backgroundColor;
-  final Color foregroundColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: foregroundColor,
-          fontWeight: FontWeight.bold,
         ),
       ),
     );

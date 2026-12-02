@@ -19,12 +19,6 @@ class MediaDao extends DatabaseAccessor<AppDatabase> with _$MediaDaoMixin {
     )..where((t) => t.checksum.equals(checksum))).getSingleOrNull();
   }
 
-  Future<MediaData?> getMediaByFileName(String fileName) {
-    return (select(
-      media,
-    )..where((t) => t.fileName.equals(fileName))).getSingleOrNull();
-  }
-
   Future<MediaData?> getMediaById(int id) {
     return (select(media)..where((t) => t.id.equals(id))).getSingleOrNull();
   }
@@ -35,9 +29,5 @@ class MediaDao extends DatabaseAccessor<AppDatabase> with _$MediaDaoMixin {
 
   Future<int> deleteMedia(int id) {
     return (delete(media)..where((t) => t.id.equals(id))).go();
-  }
-
-  Future<int> deleteMediaByFileName(String fileName) {
-    return (delete(media)..where((t) => t.fileName.equals(fileName))).go();
   }
 }

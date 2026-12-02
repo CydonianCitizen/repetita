@@ -82,10 +82,8 @@ final filteredDeckCardsProvider = Provider.autoDispose.family<List<Card>, int>((
   return result;
 });
 
-final cardListControllerProvider =
-    StreamNotifierProvider.autoDispose.family<CardListController, List<Card>, int>(
-      CardListController.new,
-    );
+final cardListControllerProvider = StreamNotifierProvider.autoDispose
+    .family<CardListController, List<Card>, int>(CardListController.new);
 
 class CardListController extends StreamNotifier<List<Card>> {
   CardListController(this.deckId);

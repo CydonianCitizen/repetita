@@ -40,37 +40,32 @@ String getCardFlagLabel(
   }
 }
 
-/// Shared popup menu entries for choosing or clearing a card flag.
-List<PopupMenuEntry<int?>> buildCardFlagMenuItems(
+/// Shared menu entries for choosing or clearing a card flag inside a [MenuAnchor].
+List<Widget> buildCardFlagMenuAnchorItems(
   AppLocalizations? l10n, {
   bool includeAllOption = false,
+  required ValueChanged<int?> onSelected,
 }) {
   return [
-    PopupMenuItem<int?>(
-      value: includeAllOption ? null : 0,
-      child: Row(
-        children: [
-          const Icon(Icons.outlined_flag, size: 18),
-          const SizedBox(width: 8),
-          Text(
-            includeAllOption
-                ? (l10n?.filterAllFlags ?? 'All Flags')
-                : (l10n?.flagNone ?? 'No Flag'),
-          ),
-        ],
+    MenuItemButton(
+      leadingIcon: const Icon(Icons.outlined_flag, size: 18),
+      onPressed: () => onSelected(includeAllOption ? null : 0),
+      child: Text(
+        includeAllOption
+            ? (l10n?.filterAllFlags ?? 'All Flags')
+            : (l10n?.flagNone ?? 'No Flag'),
       ),
     ),
-    if (includeAllOption) const PopupMenuDivider(),
+    if (includeAllOption) const Divider(height: 1),
     for (final flagId in cardFlagIds)
-      PopupMenuItem<int?>(
-        value: flagId,
-        child: Row(
-          children: [
-            Icon(Icons.flag, size: 18, color: getCardFlagColor(flagId)),
-            const SizedBox(width: 8),
-            Text(getCardFlagLabel(flagId, l10n)),
-          ],
+      MenuItemButton(
+        leadingIcon: Icon(
+          Icons.flag,
+          size: 18,
+          color: getCardFlagColor(flagId),
         ),
+        onPressed: () => onSelected(flagId),
+        child: Text(getCardFlagLabel(flagId, l10n)),
       ),
   ];
 }

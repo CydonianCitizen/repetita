@@ -105,6 +105,18 @@ class MediaService {
     return File(cleanName);
   }
 
+  /// Ensures [mediaDirectory] is initialized before resolving [mediaReference].
+  Future<File> getMediaFileAsync(String mediaReference) async {
+    if (mediaDirectory == null) {
+      try {
+        await getMediaDirectory();
+      } catch (_) {
+        // Fallback when path_provider is unavailable (e.g. unmocked widget tests).
+      }
+    }
+    return getMediaFile(mediaReference);
+  }
+
   /// Deletes a media file and database entry.
   Future<void> deleteMedia(int id) async {
     final media = await mediaDao.getMediaById(id);

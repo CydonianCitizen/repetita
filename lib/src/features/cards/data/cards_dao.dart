@@ -115,9 +115,11 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
 
   Future<int> unburyDeckCards(int deckId) async {
     final hlc = (await attachedDatabase.nextHlc()).pack();
-    return (update(cards)
-          ..where((t) => t.deckId.equals(deckId) & t.buriedUntil.isNotNull()))
-        .write(CardsCompanion(buriedUntil: const Value(null), scheduleHlc: Value(hlc)));
+    return (update(
+      cards,
+    )..where((t) => t.deckId.equals(deckId) & t.buriedUntil.isNotNull())).write(
+      CardsCompanion(buriedUntil: const Value(null), scheduleHlc: Value(hlc)),
+    );
   }
 
   Future<int> burySiblingCards({
@@ -133,7 +135,9 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
               t.id.equals(excludeCardId).not() &
               t.isSuspended.equals(false),
         ))
-        .write(CardsCompanion(buriedUntil: Value(tomorrow), scheduleHlc: Value(hlc)));
+        .write(
+          CardsCompanion(buriedUntil: Value(tomorrow), scheduleHlc: Value(hlc)),
+        );
   }
 
   Future<bool> updateCardContent({
@@ -185,7 +189,10 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
     final hlc = (await attachedDatabase.nextHlc()).pack();
     return (update(cards)..where((t) => t.id.equals(id)))
         .write(
-          CardsCompanion(buriedUntil: const Value(null), scheduleHlc: Value(hlc)),
+          CardsCompanion(
+            buriedUntil: const Value(null),
+            scheduleHlc: Value(hlc),
+          ),
         )
         .then((rows) => rows > 0);
   }
@@ -204,9 +211,7 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
   Future<bool> setCardDueDate(int id, DateTime due) async {
     final hlc = (await attachedDatabase.nextHlc()).pack();
     return (update(cards)..where((t) => t.id.equals(id)))
-        .write(
-          CardsCompanion(due: Value(due.toUtc()), scheduleHlc: Value(hlc)),
-        )
+        .write(CardsCompanion(due: Value(due.toUtc()), scheduleHlc: Value(hlc)))
         .then((rows) => rows > 0);
   }
 
@@ -287,8 +292,31 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
     q.where((t) {
       Expression<bool> predicate = const Constant(true);
       if (query != null && query.trim().isNotEmpty) {
-        final pattern = '%${query.trim()}%';
-        predicate = predicate & (t.front.like(pattern) | t.back.like(pattern));
+        final escaped = query
+            .trim()
+            .replaceAll(r'\', r'\\')
+            .replaceAll('%', r'\%')
+            .replaceAll('_', r'\_');
+        final pattern = '%$escaped%';
+        final tagQuery = attachedDatabase.selectOnly(attachedDatabase.cardTags)
+          ..addColumns([const Constant(1)])
+          ..join([
+            innerJoin(
+              attachedDatabase.tags,
+              attachedDatabase.tags.id.equalsExp(
+                attachedDatabase.cardTags.tagId,
+              ),
+            ),
+          ])
+          ..where(
+            attachedDatabase.cardTags.cardId.equalsExp(t.id) &
+                attachedDatabase.tags.name.like(pattern, escapeChar: r'\'),
+          );
+        predicate =
+            predicate &
+            (t.front.like(pattern, escapeChar: r'\') |
+                t.back.like(pattern, escapeChar: r'\') |
+                existsQuery(tagQuery));
       }
       if (deckId != null) {
         predicate = predicate & t.deckId.equals(deckId);

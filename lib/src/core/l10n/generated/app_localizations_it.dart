@@ -1453,4 +1453,44 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get resetFilters => 'Reimposta filtri';
+
+  @override
+  String get studyGesturesTitle => 'Gesti touch in studio';
+
+  @override
+  String get studyGesturesEnabledDesc =>
+      'Attivi • Swipe & doppio tocco personalizzati';
+
+  @override
+  String get studyGesturesDisabledDesc => 'Disattivati';
+
+  @override
+  String get fsrsOptimizerSection => 'OTTIMIZZATORE FSRS ON-DEVICE';
+
+  @override
+  String get notificationsSection => 'NOTIFICHE';
+
+  @override
+  String get replaceExistingData => 'Sostituisci dati esistenti';
+
+  @override
+  String get replaceExistingSubtitle =>
+      'Cancella i mazzi esistenti e riparti da zero';
+
+  @override
+  String get mergeExistingSubtitle =>
+      'Mantieni i mazzi esistenti e unisci i dati';
+
+  @override
+  String get mergingBackupNotice =>
+      'Unione dei dati di backup con mazzi e carte esistenti.';
+
+  @override
+  String get jsonPayloadLabel => 'Contenuto JSON';
+
+  @override
+  String get csvContentLabel => 'Contenuto CSV';
+
+  @override
+  String get tryAdjustingSearch => 'Prova a modificare la ricerca o i filtri.';
 }

@@ -134,6 +134,7 @@ class AnkiExportService {
       final mediaMap = <String, String>{};
       var mediaIdx = 0;
       if (mediaService != null) {
+        await mediaService!.getMediaDirectory();
         for (final mediaName in referencedMedia) {
           final file = mediaService!.getMediaFile(mediaName);
           if (file.existsSync()) {

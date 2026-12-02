@@ -83,9 +83,7 @@ class EpochHeaderSyncEvent extends SyncEvent {
         const [],
     reviewLogs:
         (json['review_logs'] as List<dynamic>?)
-            ?.map(
-              (r) => ReviewLogSyncEvent.fromJson(r as Map<String, dynamic>),
-            )
+            ?.map((r) => ReviewLogSyncEvent.fromJson(r as Map<String, dynamic>))
             .toList() ??
         const [],
     tombstones:

@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../domain/app_theme_mode.dart';
-import '../controllers/theme_mode_controller.dart';
+import '../controllers/app_settings_providers.dart';
 
 class ThemeSelectorDialog extends ConsumerWidget {
   const ThemeSelectorDialog({super.key});
@@ -41,7 +41,7 @@ class ThemeSelectorDialog extends ConsumerWidget {
               onTap: () {
                 ref
                     .read(themeModeControllerProvider.notifier)
-                    .setThemeMode(AppThemeMode.system);
+                    .setValue(AppThemeMode.system);
                 Navigator.of(context).pop();
               },
             ),
@@ -59,7 +59,7 @@ class ThemeSelectorDialog extends ConsumerWidget {
               onTap: () {
                 ref
                     .read(themeModeControllerProvider.notifier)
-                    .setThemeMode(AppThemeMode.dark);
+                    .setValue(AppThemeMode.dark);
                 Navigator.of(context).pop();
               },
             ),
@@ -78,7 +78,7 @@ class ThemeSelectorDialog extends ConsumerWidget {
               onTap: () {
                 ref
                     .read(themeModeControllerProvider.notifier)
-                    .setThemeMode(AppThemeMode.amoled);
+                    .setValue(AppThemeMode.amoled);
                 Navigator.of(context).pop();
               },
             ),
@@ -96,7 +96,7 @@ class ThemeSelectorDialog extends ConsumerWidget {
               onTap: () {
                 ref
                     .read(themeModeControllerProvider.notifier)
-                    .setThemeMode(AppThemeMode.light);
+                    .setValue(AppThemeMode.light);
                 Navigator.of(context).pop();
               },
             ),

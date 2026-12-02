@@ -19,6 +19,20 @@ class _AudioPlayerChipState extends ConsumerState<AudioPlayerChip> {
   bool _isPlaying = false;
 
   @override
+  void initState() {
+    super.initState();
+    final mediaService = ref.read(mediaServiceProvider);
+    if (mediaService.mediaDirectory == null) {
+      mediaService
+          .getMediaDirectory()
+          .then((_) {
+            if (mounted) setState(() {});
+          })
+          .catchError((_) {});
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final mediaService = ref.watch(mediaServiceProvider);
     final audioFile = mediaService.getMediaFile(widget.audioReference);

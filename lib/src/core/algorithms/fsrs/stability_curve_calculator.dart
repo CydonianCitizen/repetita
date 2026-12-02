@@ -36,10 +36,6 @@ abstract final class StabilityCurveCalculator {
     return max(0.0, days);
   }
 
-  static double daysToHalfLife(double stability) {
-    return daysToRetention(0.5, stability);
-  }
-
   static List<CurvePoint> generateCurvePoints({
     required double stability,
     int pointCount = 50,

@@ -275,11 +275,16 @@ void main() {
       await (dbA.delete(
         dbA.cards,
       )..where((t) => t.globalId.equals('card_del_1'))).go();
-      await syncA.emitTombstone(
-        globalId: 'card_del_1',
-        deletedHlc: hlcDel,
-        entityType: 0,
-      );
+      await dbA
+          .into(dbA.syncTombstones)
+          .insertOnConflictUpdate(
+            SyncTombstonesCompanion(
+              globalId: const Value('card_del_1'),
+              deletedHlc: Value(hlcDel),
+              entityType: const Value(0),
+            ),
+          );
+      await syncA.sync();
 
       // Node B syncs
       await syncB.sync();
@@ -319,84 +324,125 @@ void main() {
       expect(bDecks.first.name, 'History');
     });
 
-    test('DAO write path populates globalId/HLC and syncs incremental delta', () async {
-      final deckId = await dbA.decksDao.createDeck(name: 'DAO Deck');
-      final cardId = await dbA.cardsDao.createCard(
-        deckId: deckId,
-        front: 'Q1',
-        back: 'A1',
-      );
+    test('Compaction resets cursor even when new snapshot is larger than previous offset', () async {
+      await dbA.decksDao.createDeck(name: 'Small');
       await syncA.sync();
       await syncB.sync();
 
-      var bCards = await dbB.select(dbB.cards).get();
-      expect(bCards, hasLength(1));
-      expect(bCards.first.front, 'Q1');
-      expect(bCards.first.globalId, isNotEmpty);
+      // Add several decks and compact: new file is larger than previous byteOffset
+      for (var i = 0; i < 5; i++) {
+        await dbA.decksDao.createDeck(name: 'Extra Deck $i');
+      }
+      await syncA.compactOwnMailbox();
 
-      // Update content and record a review on Node A after initial epoch
-      await dbA.cardsDao.updateCardContent(
-        id: cardId,
-        front: 'Q1 edited',
-        back: 'A1 edited',
-      );
-      final reviewNow = DateTime.now().toUtc();
-      await dbA.studySessionDao.recordReview(
-        cardId: cardId,
-        updatedCard: FsrsCard(
-          state: CardState.review,
-          stability: 4.5,
-          difficulty: 5.0,
-          due: reviewNow.add(const Duration(days: 4)),
-          lastReview: reviewNow,
-          reps: 1,
-          lapses: 0,
-        ),
-        logSnapshot: ReviewLogSnapshot(
-          rating: Rating.good,
-          state: CardState.newCard,
-          due: reviewNow,
-          stability: 4.5,
-          difficulty: 5.0,
-          elapsedDays: 0,
-          lastElapsedDays: 0,
-          scheduledDays: 4,
-          reviewedAt: reviewNow,
-        ),
-      );
-
-      await syncA.sync();
-      await syncB.sync();
-
-      bCards = await dbB.select(dbB.cards).get();
-      expect(bCards.first.front, 'Q1 edited');
-      expect(bCards.first.reps, 1);
-      final bLogs = await dbB.select(dbB.reviewLogs).get();
-      expect(bLogs, hasLength(1));
-
-      // Delete card via DAO -> tombstone propagates to Node B
-      await dbA.cardsDao.deleteCard(cardId);
-      await syncA.sync();
-      await syncB.sync();
-
-      expect(await dbB.select(dbB.cards).get(), isEmpty);
+      final resB = await syncB.sync();
+      expect(resB.success, isTrue);
+      final bDecks = await dbB.select(dbB.decks).get();
+      expect(bDecks, hasLength(6));
     });
 
-    test('SyncDirectoryNotifier transitions to AsyncError when DB fails', () async {
-      final throwingDb = _ThrowingSettingDb();
-      addTearDown(throwingDb.close);
+    test(
+      'First sync after pulling peer data does not echo peer entities back',
+      () async {
+        await dbA.decksDao.createDeck(name: 'Origin A');
+        await syncA.sync();
 
-      final container = ProviderContainer(
-        overrides: [databaseProvider.overrideWithValue(throwingDb)],
-      );
-      addTearDown(container.dispose);
+        // Node B syncs on empty DB (compacts empty epoch, then pulls Origin A)
+        await syncB.sync();
+        expect(await dbB.select(dbB.decks).get(), hasLength(1));
 
-      final sub = container.listen(syncDirectoryPathProvider, (_, _) {});
-      addTearDown(sub.close);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      final state = container.read(syncDirectoryPathProvider);
-      expect(state.hasError, isTrue);
-    });
+        // Second sync on B must NOT echo Origin A into B's mailbox
+        await syncB.sync();
+        final ownB = File('${sharedSyncDir.path}/nodes/node_B/events.jsonl')
+            .readAsStringSync();
+        expect(ownB.trim().split('\n'), hasLength(1));
+      },
+    );
+
+    test(
+      'DAO write path populates globalId/HLC and syncs incremental delta',
+      () async {
+        final deckId = await dbA.decksDao.createDeck(name: 'DAO Deck');
+        final cardId = await dbA.cardsDao.createCard(
+          deckId: deckId,
+          front: 'Q1',
+          back: 'A1',
+        );
+        await syncA.sync();
+        await syncB.sync();
+
+        var bCards = await dbB.select(dbB.cards).get();
+        expect(bCards, hasLength(1));
+        expect(bCards.first.front, 'Q1');
+        expect(bCards.first.globalId, isNotEmpty);
+
+        // Update content and record a review on Node A after initial epoch
+        await dbA.cardsDao.updateCardContent(
+          id: cardId,
+          front: 'Q1 edited',
+          back: 'A1 edited',
+        );
+        final reviewNow = DateTime.now().toUtc();
+        await dbA.studySessionDao.recordReview(
+          cardId: cardId,
+          updatedCard: FsrsCard(
+            state: CardState.review,
+            stability: 4.5,
+            difficulty: 5.0,
+            due: reviewNow.add(const Duration(days: 4)),
+            lastReview: reviewNow,
+            reps: 1,
+            lapses: 0,
+          ),
+          logSnapshot: ReviewLogSnapshot(
+            rating: Rating.good,
+            state: CardState.newCard,
+            due: reviewNow,
+            stability: 4.5,
+            difficulty: 5.0,
+            elapsedDays: 0,
+            lastElapsedDays: 0,
+            scheduledDays: 4,
+            reviewedAt: reviewNow,
+          ),
+        );
+
+        await syncA.sync();
+        await syncB.sync();
+
+        bCards = await dbB.select(dbB.cards).get();
+        expect(bCards.first.front, 'Q1 edited');
+        expect(bCards.first.reps, 1);
+        final bLogs = await dbB.select(dbB.reviewLogs).get();
+        expect(bLogs, hasLength(1));
+
+        // Delete card via DAO -> tombstone propagates to Node B
+        await dbA.cardsDao.deleteCard(cardId);
+        await syncA.sync();
+        await syncB.sync();
+
+        expect(await dbB.select(dbB.cards).get(), isEmpty);
+      },
+    );
+
+    test(
+      'SyncDirectoryNotifier transitions to AsyncError when DB fails',
+      () async {
+        final throwingDb = _ThrowingSettingDb();
+        addTearDown(throwingDb.close);
+
+        final container = ProviderContainer(
+          overrides: [databaseProvider.overrideWithValue(throwingDb)],
+        );
+        addTearDown(container.dispose);
+
+        final sub = container.listen(syncDirectoryPathProvider, (_, _) {});
+        addTearDown(sub.close);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        final state = container.read(syncDirectoryPathProvider);
+        expect(state.hasError, isTrue);
+      },
+    );
   });
 }
 

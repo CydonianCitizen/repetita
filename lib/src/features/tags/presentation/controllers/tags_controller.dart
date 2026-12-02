@@ -26,14 +26,15 @@ class TagsController extends StreamNotifier<List<Tag>> {
   }
 }
 
-final deckTagsProvider =
-    StreamProvider.autoDispose.family<Map<int, List<Tag>>, int>((ref, deckId) {
+final deckTagsProvider = StreamProvider.autoDispose
+    .family<Map<int, List<Tag>>, int>((ref, deckId) {
       final dao = ref.watch(tagsDaoProvider);
       return dao.watchTagsForDeck(deckId);
     });
 
-final deckTagFilterProvider =
-    NotifierProvider.autoDispose<DeckTagFilter, int?>(DeckTagFilter.new);
+final deckTagFilterProvider = NotifierProvider.autoDispose<DeckTagFilter, int?>(
+  DeckTagFilter.new,
+);
 
 class DeckTagFilter extends Notifier<int?> {
   @override

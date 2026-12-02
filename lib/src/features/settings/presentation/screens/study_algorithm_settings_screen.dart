@@ -4,17 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../domain/srs_algorithm.dart';
-import '../../../study_session/presentation/controllers/auto_advance_controller.dart';
-import '../../../study_session/presentation/controllers/autoplay_audio_controller.dart';
 import '../../../study_session/presentation/controllers/tts_settings_controller.dart';
 import '../../../study_session/presentation/controllers/study_gesture_controller.dart';
-import '../../../study_session/presentation/controllers/timebox_controller.dart';
-import '../../../study_session/presentation/controllers/type_in_controller.dart';
+import '../../../study_session/presentation/controllers/study_settings_providers.dart';
 import '../../../study_session/presentation/dialogs/study_gestures_dialog.dart';
-import '../controllers/auto_bury_siblings_controller.dart';
+import '../controllers/app_settings_providers.dart';
 import '../controllers/fsrs_parameters_controller.dart';
 import '../controllers/reminder_controller.dart';
-import '../controllers/srs_algorithm_controller.dart';
 import '../controllers/vacation_mode_controller.dart';
 import '../dialogs/fsrs_settings_dialog.dart';
 import '../dialogs/reminder_dialog.dart';
@@ -37,7 +33,7 @@ class StudyAlgorithmSettingsScreen extends ConsumerWidget {
           groupValue: current,
           onChanged: (val) {
             if (val != null) {
-              ref.read(timeboxControllerProvider.notifier).setMinutes(val);
+              ref.read(timeboxControllerProvider.notifier).setValue(val);
               Navigator.of(dialogCtx).pop();
             }
           },
@@ -82,7 +78,7 @@ class StudyAlgorithmSettingsScreen extends ConsumerWidget {
           groupValue: current,
           onChanged: (val) {
             if (val != null) {
-              ref.read(autoAdvanceControllerProvider.notifier).setSeconds(val);
+              ref.read(autoAdvanceControllerProvider.notifier).setValue(val);
               Navigator.of(dialogCtx).pop();
             }
           },
@@ -127,9 +123,7 @@ class StudyAlgorithmSettingsScreen extends ConsumerWidget {
             groupValue: current,
             onChanged: (val) {
               if (val != null) {
-                ref
-                    .read(srsAlgorithmControllerProvider.notifier)
-                    .setAlgorithm(val);
+                ref.read(srsAlgorithmControllerProvider.notifier).setValue(val);
                 Navigator.of(dialogContext).pop();
               }
             },
@@ -231,7 +225,7 @@ class StudyAlgorithmSettingsScreen extends ConsumerWidget {
                     return SettingsTile(
                       key: const Key('setting_vacation_mode_tile'),
                       icon: Icons.beach_access_rounded,
-                      iconColor: Colors.amber,
+                      iconColor: colorScheme.tertiary,
                       title: l10n?.vacationMode ?? 'Vacation Mode',
                       subtitle: vacationActive
                           ? (l10n?.vacationModeActive ??
@@ -298,10 +292,11 @@ class StudyAlgorithmSettingsScreen extends ConsumerWidget {
                       key: const Key('setting_study_gestures_tile'),
                       icon: Icons.gesture_rounded,
                       iconColor: colorScheme.secondary,
-                      title: 'Gesti touch in studio',
+                      title: l10n?.studyGesturesTitle ?? 'Study touch gestures',
                       subtitle: gestureConfig.enableGestures
-                          ? 'Attivi • Swipe & doppio tocco personalizzati'
-                          : 'Disattivati',
+                          ? (l10n?.studyGesturesEnabledDesc ??
+                                'Enabled • Custom swipe & double-tap')
+                          : (l10n?.studyGesturesDisabledDesc ?? 'Disabled'),
                       onTap: () => StudyGesturesDialog.show(context),
                     );
                   },
@@ -314,12 +309,16 @@ class StudyAlgorithmSettingsScreen extends ConsumerWidget {
                 if (currentAlgo != SrsAlgorithm.fsrs) {
                   return const SizedBox.shrink();
                 }
-                return const Column(
+                return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(height: 20),
-                    SectionHeader(title: 'FSRS OPTIMIZER ON-DEVICE'),
-                    FsrsOptimizerCard(),
+                    const SizedBox(height: 20),
+                    SectionHeader(
+                      title:
+                          l10n?.fsrsOptimizerSection ??
+                          'FSRS OPTIMIZER ON-DEVICE',
+                    ),
+                    const FsrsOptimizerCard(),
                   ],
                 );
               },
@@ -327,7 +326,7 @@ class StudyAlgorithmSettingsScreen extends ConsumerWidget {
             const SizedBox(height: 20),
             SectionHeader(
               title: isDesktop
-                  ? 'NOTIFICATIONS'
+                  ? (l10n?.notificationsSection ?? 'NOTIFICATIONS')
                   : (l10n?.studyReminders ?? 'STUDY REMINDERS'),
             ),
             SettingsCard(
@@ -378,7 +377,7 @@ class StudyAlgorithmSettingsScreen extends ConsumerWidget {
                     return SettingsTile(
                       key: const Key('setting_timebox_tile'),
                       icon: Icons.timer_outlined,
-                      iconColor: Colors.deepOrange,
+                      iconColor: colorScheme.secondary,
                       title: l10n?.timeboxing ?? 'Session timeboxing',
                       subtitle: timeboxMins == 0
                           ? (l10n?.timeboxMinutes(0) ?? 'Disabled')
@@ -398,7 +397,7 @@ class StudyAlgorithmSettingsScreen extends ConsumerWidget {
                     return SettingsTile(
                       key: const Key('setting_auto_advance_tile'),
                       icon: Icons.speed_rounded,
-                      iconColor: Colors.teal,
+                      iconColor: colorScheme.tertiary,
                       title: l10n?.autoAdvance ?? 'Auto-advance',
                       subtitle: advanceSecs == 0
                           ? (l10n?.autoAdvanceSeconds(0) ?? 'Disabled')
@@ -446,7 +445,7 @@ class StudyAlgorithmSettingsScreen extends ConsumerWidget {
                     return SettingsTile(
                       key: const Key('setting_autoplay_audio_tile'),
                       icon: Icons.volume_up_outlined,
-                      iconColor: Colors.blueAccent,
+                      iconColor: colorScheme.secondary,
                       title: l10n?.autoPlayAudio ?? 'Autoplay Audio',
                       subtitle:
                           l10n?.autoPlayAudioSubtitle ??
@@ -482,7 +481,7 @@ class StudyAlgorithmSettingsScreen extends ConsumerWidget {
                         SettingsTile(
                           key: const Key('setting_auto_tts_tile'),
                           icon: Icons.record_voice_over_outlined,
-                          iconColor: Colors.deepPurpleAccent,
+                          iconColor: colorScheme.tertiary,
                           title: l10n?.autoTts ?? 'Offline Text-to-Speech',
                           subtitle: l10n?.autoTtsSubtitle ?? 'Read card text aloud automatically if no audio is attached',
                           trailing: Switch(

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,6 +15,7 @@ class MediaImageWidget extends ConsumerWidget {
     this.height,
     this.width,
     this.enableZoom = true,
+    this.cacheWidth,
   });
 
   final String mediaReference;
@@ -20,23 +23,38 @@ class MediaImageWidget extends ConsumerWidget {
   final double? height;
   final double? width;
   final bool enableZoom;
+  final int? cacheWidth;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mediaService = ref.watch(mediaServiceProvider);
-    final file = mediaService.getMediaFile(mediaReference);
+    if (mediaService.mediaDirectory != null) {
+      return _buildForFile(context, mediaService.getMediaFile(mediaReference));
+    }
 
+    return FutureBuilder<File>(
+      future: mediaService.getMediaFileAsync(mediaReference),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return SizedBox(height: height ?? 80, width: width);
+        }
+        return _buildForFile(context, snapshot.data!);
+      },
+    );
+  }
+
+  Widget _buildForFile(BuildContext context, File file) {
     if (!file.existsSync()) {
       return _buildError(context);
     }
 
     try {
-      final bytes = file.readAsBytesSync();
-      final imageWidget = Image.memory(
-        bytes,
+      final imageWidget = Image.file(
+        file,
         height: height,
         width: width,
         fit: fit,
+        cacheWidth: cacheWidth,
         errorBuilder: (_, _, _) => _buildError(context),
       );
 

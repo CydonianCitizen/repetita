@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:repetita/src/features/media/data/services/tts_service.dart';
 
@@ -6,25 +5,17 @@ class FakeTtsEngine implements TtsEngine {
   String? lastSpoken;
   String? currentLanguage;
   double currentRate = 0.5;
-  double currentPitch = 1.0;
   bool isStopped = false;
-
-  VoidCallback? startHandler;
-  VoidCallback? completionHandler;
-  VoidCallback? cancelHandler;
-  void Function(dynamic message)? errorHandler;
 
   @override
   Future<void> speak(String text) async {
     lastSpoken = text;
     isStopped = false;
-    startHandler?.call();
   }
 
   @override
   Future<void> stop() async {
     isStopped = true;
-    cancelHandler?.call();
   }
 
   @override
@@ -33,38 +24,8 @@ class FakeTtsEngine implements TtsEngine {
   }
 
   @override
-  Future<List<String>> getLanguages() async {
-    return ['en-US', 'it-IT', 'fr-FR', 'de-DE', 'es-ES'];
-  }
-
-  @override
   Future<void> setSpeechRate(double rate) async {
     currentRate = rate;
-  }
-
-  @override
-  Future<void> setPitch(double pitch) async {
-    currentPitch = pitch;
-  }
-
-  @override
-  void setStartHandler(VoidCallback callback) {
-    startHandler = callback;
-  }
-
-  @override
-  void setCompletionHandler(VoidCallback callback) {
-    completionHandler = callback;
-  }
-
-  @override
-  void setCancelHandler(VoidCallback callback) {
-    cancelHandler = callback;
-  }
-
-  @override
-  void setErrorHandler(void Function(dynamic message) callback) {
-    errorHandler = callback;
   }
 }
 
@@ -138,49 +99,23 @@ void main() {
     });
 
     test(
-      'speak sanitizes text and triggers engine speak and startHandler',
+      'speak sanitizes text, forwards language/rate, and triggers engine speak',
       () async {
-        await service.speak('Question: [sound:q.mp3] What is DNA?');
+        await service.speak(
+          'Question: [sound:q.mp3] What is DNA?',
+          language: 'it-IT',
+          speechRate: 0.8,
+        );
         expect(engine.lastSpoken, equals('Question: What is DNA?'));
-        expect(service.isSpeaking, isTrue);
+        expect(engine.currentLanguage, equals('it-IT'));
+        expect(engine.currentRate, equals(0.8));
       },
     );
 
-    test('stop halts engine and updates speaking state', () async {
+    test('stop halts engine', () async {
       await service.speak('Testing speech');
-      expect(service.isSpeaking, isTrue);
-
       await service.stop();
       expect(engine.isStopped, isTrue);
-      expect(service.isSpeaking, isFalse);
-    });
-
-    test('engine completion and error handlers reset isSpeaking', () async {
-      await service.speak('Sentence to speak');
-      expect(service.isSpeaking, isTrue);
-
-      engine.completionHandler?.call();
-      expect(service.isSpeaking, isFalse);
-
-      await service.speak('Second sentence');
-      expect(service.isSpeaking, isTrue);
-
-      engine.errorHandler?.call('error');
-      expect(service.isSpeaking, isFalse);
-    });
-
-    test('setLanguage, getLanguages, and setSpeechRate configure engine parameters', () async {
-      final langs = await service.getLanguages();
-      expect(langs, contains('it-IT'));
-
-      await service.setLanguage('it-IT');
-      expect(engine.currentLanguage, equals('it-IT'));
-
-      await service.setSpeechRate(0.8);
-      expect(engine.currentRate, equals(0.8));
-
-      await service.setPitch(1.2);
-      expect(engine.currentPitch, equals(1.2));
     });
   });
 }
