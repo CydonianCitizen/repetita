@@ -7,22 +7,24 @@ import '../../../../core/database/app_database.dart';
 class BackupDateTimeSerializer extends ValueSerializer {
   const BackupDateTimeSerializer();
 
+  static Type _typeOf<X>() => X;
+
   @override
   T fromJson<T>(dynamic json) {
     if (json == null) {
-      if (T == double) return 2.5 as T;
+      if (T == double) return 0.0 as T;
       if (T == int) return 0 as T;
       if (T == bool) return false as T;
       if (T == String) return '' as T;
       return null as T;
     }
-    if (json is num && T == double) {
+    if (json is num && (T == double || T == _typeOf<double?>())) {
       return json.toDouble() as T;
     }
-    if (json is num && T == int) {
+    if (json is num && (T == int || T == _typeOf<int?>())) {
       return json.toInt() as T;
     }
-    if (T == DateTime || (json is String && DateTime.tryParse(json) != null)) {
+    if (T == DateTime || T == _typeOf<DateTime?>()) {
       if (json is String) return DateTime.parse(json).toUtc() as T;
       if (json is int) {
         return DateTime.fromMillisecondsSinceEpoch(json, isUtc: true) as T;
@@ -95,46 +97,63 @@ class BackupPayload {
       );
     }
 
-    final version = json['version'] as int?;
-    if (version == null || version < 1) {
+    final rawVersion = json['version'];
+    if (rawVersion is! int || rawVersion < 1) {
       throw const FormatException('Invalid or missing version in backup JSON');
+    }
+    final version = rawVersion;
+
+    final rawExportedAt = json['exportedAt'];
+    if (rawExportedAt is! String) {
+      throw const FormatException('Missing or invalid exportedAt in backup JSON');
+    }
+    final exportedAt = DateTime.tryParse(rawExportedAt)?.toUtc();
+    if (exportedAt == null) {
+      throw const FormatException('Invalid exportedAt timestamp in backup JSON');
+    }
+
+    Map<String, dynamic> asMap(dynamic item, String label) {
+      if (item is! Map<String, dynamic>) {
+        throw FormatException('Invalid $label entry in backup JSON');
+      }
+      return item;
     }
 
     final decksList = (json['decks'] as List)
         .map(
-          (d) =>
-              Deck.fromJson(d as Map<String, dynamic>, serializer: serializer),
+          (d) => Deck.fromJson(asMap(d, 'deck'), serializer: serializer),
         )
         .toList();
-    final cardsList = (json['cards'] as List)
-        .map(
-          (c) =>
-              Card.fromJson(c as Map<String, dynamic>, serializer: serializer),
-        )
-        .toList();
-    final reviewLogsList = (json['reviewLogs'] as List)
-        .map(
-          (r) => ReviewLog.fromJson(
-            r as Map<String, dynamic>,
-            serializer: serializer,
-          ),
-        )
-        .toList();
+    final cardsList = (json['cards'] as List).map((c) {
+      final map = Map<String, dynamic>.of(asMap(c, 'card'));
+      map.putIfAbsent('easinessFactor', () => 2.5);
+      return Card.fromJson(map, serializer: serializer);
+    }).toList();
+    final reviewLogsList = (json['reviewLogs'] as List).map((r) {
+      final map = Map<String, dynamic>.of(asMap(r, 'reviewLog'));
+      map.putIfAbsent('easinessFactor', () => 2.5);
+      return ReviewLog.fromJson(map, serializer: serializer);
+    }).toList();
+    final rawTags = json['tags'];
+    if (rawTags != null && rawTags is! List) {
+      throw const FormatException('Invalid tags array in backup JSON');
+    }
     final tagsList =
-        (json['tags'] as List?)
+        (rawTags as List?)
             ?.map(
-              (t) => Tag.fromJson(
-                t as Map<String, dynamic>,
-                serializer: serializer,
-              ),
+              (t) => Tag.fromJson(asMap(t, 'tag'), serializer: serializer),
             )
             .toList() ??
         const [];
+    final rawCardTags = json['cardTags'];
+    if (rawCardTags != null && rawCardTags is! List) {
+      throw const FormatException('Invalid cardTags array in backup JSON');
+    }
     final cardTagsList =
-        (json['cardTags'] as List?)
+        (rawCardTags as List?)
             ?.map(
               (ct) => CardTag.fromJson(
-                ct as Map<String, dynamic>,
+                asMap(ct, 'cardTag'),
                 serializer: serializer,
               ),
             )
@@ -143,7 +162,7 @@ class BackupPayload {
 
     return BackupPayload(
       version: version,
-      exportedAt: DateTime.parse(json['exportedAt'] as String).toUtc(),
+      exportedAt: exportedAt,
       decks: decksList,
       cards: cardsList,
       reviewLogs: reviewLogsList,

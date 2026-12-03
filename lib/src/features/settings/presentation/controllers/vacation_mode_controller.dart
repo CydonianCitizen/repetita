@@ -1,6 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../../../core/database/database_provider.dart';
+import '../../domain/vacation_mode_service.dart';
 
 part 'vacation_mode_controller.g.dart';
 
@@ -13,10 +13,11 @@ class VacationModeController extends _$VacationModeController {
   }
 
   Future<void> toggleVacation() async {
+    if (state.isLoading) return;
     final service = ref.read(vacationModeServiceProvider);
     final current = state.value ?? false;
     state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
+    final nextState = await AsyncValue.guard(() async {
       if (current) {
         await service.endVacation();
         return false;
@@ -25,5 +26,8 @@ class VacationModeController extends _$VacationModeController {
         return true;
       }
     });
+    if (ref.mounted) {
+      state = nextState;
+    }
   }
 }

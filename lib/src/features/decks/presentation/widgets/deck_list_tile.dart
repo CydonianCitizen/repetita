@@ -51,7 +51,7 @@ class DeckListTile extends StatelessWidget {
         ],
       ),
     );
-    if (confirmed == true) {
+    if (confirmed == true && context.mounted) {
       onDelete();
     }
   }
@@ -62,7 +62,7 @@ class DeckListTile extends StatelessWidget {
       initialName: deckWithCounts.deck.name,
       initialDescription: deckWithCounts.deck.description,
     );
-    if (result != null) {
+    if (result != null && context.mounted) {
       onEdit(result.name, result.description);
     }
   }
@@ -87,7 +87,7 @@ class DeckListTile extends StatelessWidget {
 
     return Card(
       margin: EdgeInsets.only(
-        left: 16.0 + (depth * 16.0),
+        left: 16.0 + (depth.clamp(0, 6) * 16.0),
         right: 16,
         top: 4,
         bottom: 4,
@@ -164,7 +164,7 @@ class DeckListTile extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (!deck.id.isNegative)
+                  if (!(node?.isVirtual ?? false) && !deck.id.isNegative)
                     PopupMenuButton<String>(
                       icon: Icon(
                         Icons.more_vert,

@@ -52,24 +52,41 @@ class FlattenedDeckNode {
 
 /// Utility class for decomposing `::` delimited deck names into trees and flattening them.
 class DeckHierarchyHelper {
+  /// Normalizes a `::`-delimited deck name by trimming whitespace around segments
+  /// and dropping empty segments.
+  static String normalizeDeckPath(String rawName) {
+    return rawName
+        .split('::')
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty)
+        .join('::');
+  }
+
   /// Builds a hierarchical tree from a flat list of [decks].
   static List<DeckNode> buildTree(List<DeckWithCounts> decks) {
     if (decks.isEmpty) return [];
 
-    // Map by normalized fullPath
-    final deckMap = <String, DeckWithCounts>{};
+    // Group concrete decks by normalized fullPath (never silently overwrite duplicates)
+    final decksByPath = <String, List<DeckWithCounts>>{};
     for (final d in decks) {
-      deckMap[d.deck.name.trim()] = d;
+      final normalized = normalizeDeckPath(d.deck.name);
+      final key = normalized.isNotEmpty ? normalized : d.deck.name.trim();
+      if (key.isEmpty) continue;
+      decksByPath.putIfAbsent(key, () => []).add(d);
     }
 
     // Build intermediate path structure
     final allPaths = <String>{};
-    for (final name in deckMap.keys) {
-      final parts = name
+    for (final path in decksByPath.keys) {
+      final parts = path
           .split('::')
           .map((p) => p.trim())
           .where((p) => p.isNotEmpty)
           .toList();
+      if (parts.isEmpty) {
+        allPaths.add(path);
+        continue;
+      }
       String current = '';
       for (int i = 0; i < parts.length; i++) {
         current = current.isEmpty ? parts[i] : '$current::${parts[i]}';
@@ -77,27 +94,41 @@ class DeckHierarchyHelper {
       }
     }
 
-    // Create DeckNodes
+    // Create DeckNodes (primary node per path + any duplicate concrete decks as siblings)
     final nodeMap = <String, DeckNode>{};
+    final duplicateNodes = <String, List<DeckNode>>{};
+    var nextVirtualId = -1;
     for (final path in allPaths) {
       final parts = path.split('::');
       final shortName = parts.last;
       final depth = parts.length - 1;
 
-      final existingDeckWithCounts = deckMap[path];
-      if (existingDeckWithCounts != null) {
+      final matchingDecks = decksByPath[path];
+      if (matchingDecks != null && matchingDecks.isNotEmpty) {
         nodeMap[path] = DeckNode(
-          deckWithCounts: existingDeckWithCounts,
+          deckWithCounts: matchingDecks.first,
           fullPath: path,
           shortName: shortName,
           depth: depth,
           isVirtual: false,
         );
+        if (matchingDecks.length > 1) {
+          duplicateNodes[path] = [
+            for (final extra in matchingDecks.skip(1))
+              DeckNode(
+                deckWithCounts: extra,
+                fullPath: path,
+                shortName: shortName,
+                depth: depth,
+                isVirtual: false,
+              ),
+          ];
+        }
       } else {
-        // Synthesize virtual node
+        // Synthesize virtual node with deterministic negative ID
         final now = DateTime.now().toUtc();
         final virtualDeck = Deck(
-          id: -path.hashCode.abs(),
+          id: nextVirtualId--,
           name: path,
           createdAt: now,
           updatedAt: now,
@@ -122,16 +153,20 @@ class DeckHierarchyHelper {
     final rootNodes = <DeckNode>[];
     for (final path in allPaths) {
       final node = nodeMap[path]!;
+      final extras = duplicateNodes[path] ?? const <DeckNode>[];
       final lastIndex = path.lastIndexOf('::');
       if (lastIndex == -1) {
         rootNodes.add(node);
+        rootNodes.addAll(extras);
       } else {
         final parentPath = path.substring(0, lastIndex);
         final parentNode = nodeMap[parentPath];
         if (parentNode != null) {
           parentNode.children.add(node);
+          parentNode.children.addAll(extras);
         } else {
           rootNodes.add(node);
+          rootNodes.addAll(extras);
         }
       }
     }
@@ -150,7 +185,10 @@ class DeckHierarchyHelper {
     // Order root nodes by original list encounter order
     final rootOrder = <String, int>{};
     for (int i = 0; i < decks.length; i++) {
-      final rootPart = decks[i].deck.name.split('::').first.trim();
+      final normalized = normalizeDeckPath(decks[i].deck.name);
+      final rootPart = normalized.isNotEmpty
+          ? normalized.split('::').first
+          : decks[i].deck.name.trim();
       rootOrder.putIfAbsent(rootPart, () => i);
     }
     rootNodes.sort(

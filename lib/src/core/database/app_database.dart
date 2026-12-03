@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -233,11 +234,19 @@ class AppDatabase extends _$AppDatabase {
 
   Hlc? _hlc;
   String? _cachedDeviceId;
+  Future<String>? _deviceIdFuture;
+  Future<void>? _hlcChain;
 
   Hlc? get currentHlc => _hlc;
 
-  Future<String> getOrCreateDeviceId() async {
-    if (_cachedDeviceId != null) return _cachedDeviceId!;
+  Future<String> getOrCreateDeviceId() {
+    if (_cachedDeviceId != null) return Future<String>.value(_cachedDeviceId!);
+    return _deviceIdFuture ??= _loadOrCreateDeviceId().whenComplete(() {
+      _deviceIdFuture = null;
+    });
+  }
+
+  Future<String> _loadOrCreateDeviceId() async {
     final existing = await getSetting('sync_device_id');
     if (existing != null && existing.isNotEmpty) {
       _cachedDeviceId = existing;
@@ -249,26 +258,56 @@ class AppDatabase extends _$AppDatabase {
     return newId;
   }
 
-  Future<Hlc> nextHlc([DateTime? now]) async {
-    final deviceId = await getOrCreateDeviceId();
-    var base = _hlc;
-    if (base == null) {
-      final saved = Hlc.tryParse(await getSetting('sync_last_hlc'));
-      base = saved != null
-          ? Hlc(millis: saved.millis, counter: saved.counter, nodeId: deviceId)
-          : Hlc.initial(deviceId, now);
-    }
-    final next = base.send(now);
-    _hlc = next;
-    return next;
+  Future<Hlc> _ensureLoadedHlc(String deviceId, [DateTime? now]) async {
+    if (_hlc != null) return _hlc!;
+    final saved = Hlc.tryParse(await getSetting('sync_last_hlc'));
+    _hlc = saved != null
+        ? Hlc(millis: saved.millis, counter: saved.counter, nodeId: deviceId)
+        : Hlc.initial(deviceId, now);
+    return _hlc!;
   }
 
-  Future<void> advanceHlcFromRemote(String packedRemoteHlc) async {
+  Future<Hlc> nextHlc([DateTime? now]) {
+    final previous = _hlcChain;
+    Future<Hlc> run() async {
+      final deviceId = await getOrCreateDeviceId();
+      final base = await _ensureLoadedHlc(deviceId, now);
+      final next = base.send(now);
+      _hlc = next;
+      await setSetting('sync_last_hlc', next.pack());
+      return next;
+    }
+
+    final task = previous == null ? run() : previous.then((_) => run());
+    final tail = task.then<void>((_) {}, onError: (_) {});
+    _hlcChain = tail;
+    unawaited(
+      tail.whenComplete(() {
+        if (identical(_hlcChain, tail)) _hlcChain = null;
+      }),
+    );
+    return task;
+  }
+
+  Future<void> advanceHlcFromRemote(String packedRemoteHlc) {
     final remote = Hlc.tryParse(packedRemoteHlc);
-    if (remote == null) return;
-    final deviceId = await getOrCreateDeviceId();
-    final base = _hlc ?? Hlc.initial(deviceId);
-    _hlc = base.receive(remote);
+    if (remote == null) return Future<void>.value();
+    final previous = _hlcChain;
+    Future<void> run() async {
+      final deviceId = await getOrCreateDeviceId();
+      final base = await _ensureLoadedHlc(deviceId);
+      _hlc = base.receive(remote);
+    }
+
+    final task = previous == null ? run() : previous.then((_) => run());
+    final tail = task.then<void>((_) {}, onError: (_) {});
+    _hlcChain = tail;
+    unawaited(
+      tail.whenComplete(() {
+        if (identical(_hlcChain, tail)) _hlcChain = null;
+      }),
+    );
+    return task;
   }
 
   Future<String?> getSetting(String key) async {

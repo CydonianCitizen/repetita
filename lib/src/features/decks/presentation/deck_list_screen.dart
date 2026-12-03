@@ -25,7 +25,7 @@ class _DeckListScreenState extends ConsumerState<DeckListScreen> {
 
   Future<void> _handleCreateDeck(BuildContext context) async {
     final result = await DeckFormDialog.show(context);
-    if (result != null) {
+    if (result != null && mounted) {
       try {
         await ref
             .read(deckListControllerProvider.notifier)
@@ -72,7 +72,7 @@ class _DeckListScreenState extends ConsumerState<DeckListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final decksAsync = ref.watch(deckListControllerProvider);
+    final deckTreeAsync = ref.watch(deckHierarchyTreeProvider);
     final l10n = AppLocalizations.of(context);
     final isDesktop =
         defaultTargetPlatform == TargetPlatform.windows ||
@@ -115,15 +115,15 @@ class _DeckListScreenState extends ConsumerState<DeckListScreen> {
         ],
       ),
       body: SafeArea(
-        child: decksAsync.when(
+        child: deckTreeAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stack) => ErrorView(
             title: l10n?.failedToLoadDecks ?? 'Failed to load decks',
             error: error,
             onRetry: () => ref.invalidate(deckListControllerProvider),
           ),
-          data: (decks) {
-            if (decks.isEmpty) {
+          data: (tree) {
+            if (tree.isEmpty) {
               final theme = Theme.of(context);
               final colorScheme = theme.colorScheme;
 
@@ -184,7 +184,6 @@ class _DeckListScreenState extends ConsumerState<DeckListScreen> {
               );
             }
 
-            final tree = DeckHierarchyHelper.buildTree(decks);
             final flattened = DeckHierarchyHelper.flatten(
               tree,
               collapsedDeckNames: _collapsedDeckNames,
@@ -231,6 +230,7 @@ class _DeckListScreenState extends ConsumerState<DeckListScreen> {
                     );
                   },
                   onEdit: (name, description) async {
+                    if (!mounted) return;
                     try {
                       await ref
                           .read(deckListControllerProvider.notifier)
@@ -253,6 +253,7 @@ class _DeckListScreenState extends ConsumerState<DeckListScreen> {
                     }
                   },
                   onDelete: () async {
+                    if (!mounted) return;
                     try {
                       await ref
                           .read(deckListControllerProvider.notifier)

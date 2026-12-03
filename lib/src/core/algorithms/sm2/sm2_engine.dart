@@ -13,13 +13,16 @@ class Sm2Engine implements SrsScheduler {
   const Sm2Engine({
     this.initialEasinessFactor = 2.5,
     this.minEasinessFactor = 1.3,
+    this.maximumInterval = 36500,
   });
 
   final double initialEasinessFactor;
   final double minEasinessFactor;
+  final int maximumInterval;
 
   @override
   RecordLog schedule(FsrsCard card, Rating rating, DateTime reviewTime) {
+    final now = reviewTime.toUtc();
     final q = _ratingToQuality(rating);
     final currentEf = _resolveCurrentEf(card);
 
@@ -31,7 +34,7 @@ class Sm2Engine implements SrsScheduler {
     final CardState nextState;
     final int nextReps;
     final int nextLapses;
-    final int intervalDays;
+    final int rawIntervalDays;
 
     if (rating == Rating.again) {
       nextState = card.state == CardState.newCard
@@ -39,45 +42,49 @@ class Sm2Engine implements SrsScheduler {
           : CardState.relearning;
       nextReps = 0;
       nextLapses = card.lapses + 1;
-      intervalDays = 1;
+      rawIntervalDays = 1;
     } else {
       nextState = CardState.review;
       nextReps = card.reps + 1;
       nextLapses = card.lapses;
 
       if (nextReps == 1) {
-        intervalDays = rating == Rating.easy ? 4 : 1;
+        rawIntervalDays = rating == Rating.easy ? 4 : 1;
       } else if (nextReps == 2) {
         if (rating == Rating.hard) {
-          intervalDays = 4;
+          rawIntervalDays = 4;
         } else if (rating == Rating.easy) {
-          intervalDays = 8;
+          rawIntervalDays = 8;
         } else {
-          intervalDays = 6;
+          rawIntervalDays = 6;
         }
       } else {
         final elapsed = card.lastReview != null
-            ? reviewTime.difference(card.lastReview!).inDays
+            ? now.difference(card.lastReview!.toUtc()).inDays
             : 6;
         final baseInterval = elapsed > 0 ? elapsed : 6;
 
         if (rating == Rating.hard) {
           final computed = (baseInterval * 1.2).round();
-          intervalDays = computed > baseInterval ? computed : baseInterval + 1;
+          rawIntervalDays =
+              computed > baseInterval ? computed : baseInterval + 1;
         } else if (rating == Rating.good) {
           final computed = (baseInterval * nextEf).round();
-          intervalDays = computed > baseInterval ? computed : baseInterval + 1;
+          rawIntervalDays =
+              computed > baseInterval ? computed : baseInterval + 1;
         } else {
           // Easy bonus: 1.3x on top of EF
           final computed = (baseInterval * nextEf * 1.3).round();
-          intervalDays = computed > baseInterval ? computed : baseInterval + 2;
+          rawIntervalDays =
+              computed > baseInterval ? computed : baseInterval + 2;
         }
       }
     }
 
-    final nextDue = reviewTime.add(Duration(days: intervalDays));
+    final intervalDays = rawIntervalDays.clamp(1, maximumInterval);
+    final nextDue = now.add(Duration(days: intervalDays));
     final elapsedDays = card.lastReview != null
-        ? reviewTime.difference(card.lastReview!).inDays
+        ? math.max(0, now.difference(card.lastReview!.toUtc()).inDays)
         : 0;
 
     // Map EF to FSRS difficulty [1.0, 10.0] for cross-engine compatibility
@@ -91,7 +98,7 @@ class Sm2Engine implements SrsScheduler {
       stability: intervalDays.toDouble(),
       difficulty: mappedDifficulty,
       due: nextDue,
-      lastReview: reviewTime,
+      lastReview: now,
       reps: nextReps,
       lapses: nextLapses,
       easinessFactor: nextEf,
@@ -100,13 +107,13 @@ class Sm2Engine implements SrsScheduler {
     final log = ReviewLogSnapshot(
       rating: rating,
       state: card.state,
-      due: nextDue,
+      due: card.due,
       stability: intervalDays.toDouble(),
       difficulty: mappedDifficulty,
       elapsedDays: elapsedDays,
       lastElapsedDays: 0,
       scheduledDays: intervalDays,
-      reviewedAt: reviewTime,
+      reviewedAt: now,
       easinessFactor: nextEf,
     );
 

@@ -21,22 +21,33 @@ class _OptimizerIsolateConfig {
   final double learningRate;
 }
 
+class _OptimizerIsolateError {
+  const _OptimizerIsolateError(this.message, this.stackTrace);
+
+  final String message;
+  final String stackTrace;
+}
+
 /// Top-level isolate worker entry point.
 void _optimizerWorker(_OptimizerIsolateConfig config) {
-  final optimizer = FsrsOptimizer(
-    maxIterations: config.maxIterations,
-    learningRate: config.learningRate,
-  );
+  try {
+    final optimizer = FsrsOptimizer(
+      maxIterations: config.maxIterations,
+      learningRate: config.learningRate,
+    );
 
-  final result = optimizer.optimize(
-    config.histories,
-    initialWeights: config.initialWeights,
-    onProgress: (progress) {
-      config.sendPort.send(progress);
-    },
-  );
+    final result = optimizer.optimize(
+      config.histories,
+      initialWeights: config.initialWeights,
+      onProgress: (progress) {
+        config.sendPort.send(progress);
+      },
+    );
 
-  config.sendPort.send(result);
+    config.sendPort.send(result);
+  } catch (e, st) {
+    config.sendPort.send(_OptimizerIsolateError(e.toString(), st.toString()));
+  }
 }
 
 /// Executes FSRS parameter optimization in a background Dart Isolate
@@ -49,38 +60,82 @@ Future<OptimizationResult> optimizeInIsolate(
   void Function(OptimizationProgress)? onProgress,
 }) async {
   final receivePort = ReceivePort();
+  final errorPort = ReceivePort();
+  final exitPort = ReceivePort();
   final completer = Completer<OptimizationResult>();
 
-  final isolate = await Isolate.spawn(
-    _optimizerWorker,
-    _OptimizerIsolateConfig(
-      sendPort: receivePort.sendPort,
-      histories: histories,
-      initialWeights: initialWeights,
-      maxIterations: maxIterations,
-      learningRate: learningRate,
-    ),
-  );
-
+  Isolate? isolate;
   StreamSubscription<dynamic>? sub;
-  sub = receivePort.listen(
-    (message) {
-      if (message is OptimizationProgress) {
-        onProgress?.call(message);
-      } else if (message is OptimizationResult) {
-        sub?.cancel();
-        receivePort.close();
-        isolate.kill(priority: Isolate.immediate);
-        completer.complete(message);
-      }
-    },
-    onError: (Object error, StackTrace stackTrace) {
-      sub?.cancel();
-      receivePort.close();
-      isolate.kill(priority: Isolate.immediate);
-      completer.completeError(error, stackTrace);
-    },
-  );
+  StreamSubscription<dynamic>? errSub;
+  StreamSubscription<dynamic>? exitSub;
+
+  void cleanup() {
+    sub?.cancel();
+    errSub?.cancel();
+    exitSub?.cancel();
+    receivePort.close();
+    errorPort.close();
+    exitPort.close();
+    isolate?.kill(priority: Isolate.immediate);
+  }
+
+  try {
+    isolate = await Isolate.spawn(
+      _optimizerWorker,
+      _OptimizerIsolateConfig(
+        sendPort: receivePort.sendPort,
+        histories: histories,
+        initialWeights: initialWeights,
+        maxIterations: maxIterations,
+        learningRate: learningRate,
+      ),
+      onError: errorPort.sendPort,
+      onExit: exitPort.sendPort,
+    );
+  } catch (e, st) {
+    cleanup();
+    Error.throwWithStackTrace(e, st);
+  }
+
+  sub = receivePort.listen((message) {
+    if (completer.isCompleted) return;
+    if (message is OptimizationProgress) {
+      onProgress?.call(message);
+    } else if (message is OptimizationResult) {
+      cleanup();
+      completer.complete(message);
+    } else if (message is _OptimizerIsolateError) {
+      cleanup();
+      completer.completeError(
+        StateError('FSRS optimizer isolate failed: ${message.message}'),
+        StackTrace.fromString(message.stackTrace),
+      );
+    }
+  });
+
+  errSub = errorPort.listen((message) {
+    if (completer.isCompleted) return;
+    cleanup();
+    final errText = message is List && message.isNotEmpty
+        ? message[0].toString()
+        : message.toString();
+    final stackText = message is List && message.length > 1
+        ? StackTrace.fromString(message[1].toString())
+        : StackTrace.current;
+    completer.completeError(
+      StateError('FSRS optimizer isolate crashed: $errText'),
+      stackText,
+    );
+  });
+
+  exitSub = exitPort.listen((_) {
+    if (!completer.isCompleted) {
+      cleanup();
+      completer.completeError(
+        StateError('FSRS optimizer isolate exited without returning a result'),
+      );
+    }
+  });
 
   return completer.future;
 }

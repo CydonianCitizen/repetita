@@ -21,15 +21,110 @@ class CardContentRenderer extends StatelessWidget {
   final TextAlign textAlign;
 
   static final _hasMathOrMarkdown = RegExp(r'(\$|\\\(|\\\[|\*\*|\*|`|~~)');
-  static final _displayMathRegex = RegExp(
-    r'(\$\$([\s\S]*?)\$\$|\\\[([\s\S]*?)\\\])',
-  );
-  static final _inlineMathRegex = RegExp(
-    r'(\\\(([\s\S]*?)\\\)|\$([^\$\n]+?)\$)',
-  );
   static final _markdownInlineRegex = RegExp(
     r'(\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`|~~([^~]+)~~)',
   );
+
+  /// Linear O(N) scanner for display math blocks (`$$...$$` and `\[...\]`).
+  static List<({int start, int end, String mathCode})> _scanDisplayMath(
+    String text,
+  ) {
+    final matches = <({int start, int end, String mathCode})>[];
+    var i = 0;
+    final len = text.length;
+    while (i < len) {
+      if (i + 1 < len && text.codeUnitAt(i) == 0x24 && text.codeUnitAt(i + 1) == 0x24) {
+        final close = text.indexOf(r'$$', i + 2);
+        if (close != -1) {
+          matches.add((
+            start: i,
+            end: close + 2,
+            mathCode: text.substring(i + 2, close).trim(),
+          ));
+          i = close + 2;
+          continue;
+        }
+        i += 2;
+        continue;
+      }
+      if (i + 1 < len && text.codeUnitAt(i) == 0x5C && text.codeUnitAt(i + 1) == 0x5B) {
+        final close = text.indexOf(r'\]', i + 2);
+        if (close != -1) {
+          matches.add((
+            start: i,
+            end: close + 2,
+            mathCode: text.substring(i + 2, close).trim(),
+          ));
+          i = close + 2;
+          continue;
+        }
+        i += 2;
+        continue;
+      }
+      i++;
+    }
+    return matches;
+  }
+
+  /// Linear O(N) scanner for inline math (`\(...\)` and `$...$`), avoiding
+  /// quadratic backtracking and false-positive currency like "$5 to $10".
+  static List<({int start, int end, String mathCode})> _scanInlineMath(
+    String text,
+  ) {
+    final matches = <({int start, int end, String mathCode})>[];
+    var i = 0;
+    final len = text.length;
+    while (i < len) {
+      final ch = text.codeUnitAt(i);
+      if (ch == 0x5C && i + 1 < len && text.codeUnitAt(i + 1) == 0x28) {
+        // \( ... \)
+        final close = text.indexOf(r'\)', i + 2);
+        if (close != -1) {
+          matches.add((
+            start: i,
+            end: close + 2,
+            mathCode: text.substring(i + 2, close).trim(),
+          ));
+          i = close + 2;
+          continue;
+        }
+        i += 2;
+        continue;
+      }
+      if (ch == 0x24) {
+        // Skip escaped \$ or $$
+        if ((i > 0 && text.codeUnitAt(i - 1) == 0x5C) ||
+            (i + 1 < len && text.codeUnitAt(i + 1) == 0x24)) {
+          i++;
+          continue;
+        }
+        // Pandoc/TeX rule: opening $ cannot be followed by whitespace
+        if (i + 1 >= len || text.codeUnitAt(i + 1) == 0x20 || text.codeUnitAt(i + 1) == 0x0A) {
+          i++;
+          continue;
+        }
+        final nl = text.indexOf('\n', i + 1);
+        final close = text.indexOf(r'$', i + 1);
+        if (close != -1 && (nl == -1 || close < nl) && close > i + 1) {
+          // Closing $ cannot be preceded by whitespace or followed immediately by a digit (e.g. "$5 to $10")
+          final prevChar = text.codeUnitAt(close - 1);
+          final afterClose = close + 1 < len ? text.codeUnitAt(close + 1) : 0;
+          final isCurrency = afterClose >= 0x30 && afterClose <= 0x39;
+          if (prevChar != 0x20 && prevChar != 0x09 && !isCurrency) {
+            matches.add((
+              start: i,
+              end: close + 1,
+              mathCode: text.substring(i + 1, close).trim(),
+            ));
+            i = close + 1;
+            continue;
+          }
+        }
+      }
+      i++;
+    }
+    return matches;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -82,7 +177,7 @@ class CardContentRenderer extends StatelessWidget {
     }
 
     // Check if content contains display math blocks
-    final displayMatches = _displayMathRegex.allMatches(text).toList();
+    final displayMatches = _scanDisplayMath(text);
     if (displayMatches.isNotEmpty) {
       return _buildDisplayLayout(
         context,
@@ -103,7 +198,7 @@ class CardContentRenderer extends StatelessWidget {
     String text,
     TextStyle baseStyle,
     ColorScheme colorScheme,
-    List<RegExpMatch> matches,
+    List<({int start, int end, String mathCode})> matches,
   ) {
     final widgets = <Widget>[];
     var lastIndex = 0;
@@ -119,8 +214,7 @@ class CardContentRenderer extends StatelessWidget {
         }
       }
 
-      // Group 2 is for $$...$$, Group 3 is for \[...\]
-      final mathCode = (match.group(2) ?? match.group(3) ?? '').trim();
+      final mathCode = match.mathCode;
       widgets.add(
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -165,7 +259,7 @@ class CardContentRenderer extends StatelessWidget {
     ColorScheme colorScheme,
   ) {
     final spans = <InlineSpan>[];
-    final mathMatches = _inlineMathRegex.allMatches(text).toList();
+    final mathMatches = _scanInlineMath(text);
 
     var lastIndex = 0;
     for (final match in mathMatches) {
@@ -174,8 +268,7 @@ class CardContentRenderer extends StatelessWidget {
         spans.addAll(_buildMarkdownSpans(plainText, baseStyle, colorScheme));
       }
 
-      // Group 2 is \(...\), Group 3 is $...$
-      final mathCode = (match.group(2) ?? match.group(3) ?? '').trim();
+      final mathCode = match.mathCode;
       spans.add(
         WidgetSpan(
           alignment: PlaceholderAlignment.middle,

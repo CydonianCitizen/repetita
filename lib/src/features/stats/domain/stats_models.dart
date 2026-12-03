@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 class CardStateCounts {
   const CardStateCounts({
     this.newCount = 0,
@@ -225,6 +227,8 @@ class StatsData {
           stateCounts == other.stateCounts &&
           retentionRate == other.retentionRate &&
           totalReviews == other.totalReviews &&
+          listEquals(forecast, other.forecast) &&
+          mapEquals(dailyReviewCounts, other.dailyReviewCounts) &&
           currentStreak == other.currentStreak &&
           leechCardsCount == other.leechCardsCount &&
           trueRetention == other.trueRetention &&
@@ -236,8 +240,8 @@ class StatsData {
     stateCounts,
     retentionRate,
     totalReviews,
-    forecast,
-    dailyReviewCounts,
+    Object.hashAll(forecast),
+    Object.hashAll(dailyReviewCounts.entries),
     currentStreak,
     leechCardsCount,
     trueRetention,

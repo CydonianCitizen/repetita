@@ -91,7 +91,7 @@ class TrueRetentionCard extends StatelessWidget {
               passed: data.youngPassed,
               total: data.youngTotal,
               percentage: youngPct,
-              color: Colors.blueAccent,
+              color: colorScheme.primary,
             ),
             const SizedBox(height: 12),
             _buildRetentionRow(
@@ -100,7 +100,7 @@ class TrueRetentionCard extends StatelessWidget {
               passed: data.maturePassed,
               total: data.matureTotal,
               percentage: maturePct,
-              color: Colors.teal,
+              color: colorScheme.tertiary,
             ),
           ],
         ),

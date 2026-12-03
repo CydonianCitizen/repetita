@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/algorithms/cloze/cloze_parser.dart';
+import '../../../../core/algorithms/image_occlusion/image_occlusion_parser.dart';
 import '../../../../core/database/app_database.dart' show Tag;
 import '../../../../core/database/app_database.dart' as db show Card;
 import '../../../../core/l10n/generated/app_localizations.dart';
@@ -97,7 +98,9 @@ class DeckCardTile extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        card.isCloze
+                        ImageOcclusionParser.isImageOcclusion(card.front)
+                            ? 'Image Occlusion'
+                            : card.isCloze
                             ? ClozeParser.renderClozePrompt(
                                 card.front,
                                 activeIndex: card.activeClozeIndex,
@@ -170,11 +173,20 @@ class DeckCardTile extends StatelessWidget {
                         }
                         if (value == 'edit') onEdit();
                         if (value == 'setDueDate') {
+                          final firstDate = now.subtract(
+                            const Duration(days: 365),
+                          );
+                          final lastDate = now.add(const Duration(days: 3650));
+                          final initialDate = card.due.isBefore(firstDate)
+                              ? firstDate
+                              : (card.due.isAfter(lastDate)
+                                    ? lastDate
+                                    : card.due);
                           final picked = await showDatePicker(
                             context: context,
-                            initialDate: card.due,
-                            firstDate: now.subtract(const Duration(days: 365)),
-                            lastDate: now.add(const Duration(days: 3650)),
+                            initialDate: initialDate,
+                            firstDate: firstDate,
+                            lastDate: lastDate,
                           );
                           if (picked != null) {
                             await onSetDueDate(picked);

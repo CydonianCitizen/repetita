@@ -11,7 +11,7 @@ final homeWidgetServiceProvider = Provider<HomeWidgetService>((ref) {
 
 class HomeWidgetService {
   const HomeWidgetService({MethodChannel? channel})
-    : _channel = channel ?? const MethodChannel('com.example.repetita/widget');
+    : _channel = channel ?? const MethodChannel('com.cydoniancitizen.repetita/widget');
 
   final MethodChannel _channel;
 
@@ -42,25 +42,20 @@ class HomeWidgetService {
           (db.cards.buriedUntil.isNull() |
               db.cards.buriedUntil.isSmallerOrEqualValue(now));
 
-      final countExpr = db.cards.id.count();
+      final dueExpr = db.cards.id.count(
+        filter:
+            db.cards.state.isBiggerThanValue(0) &
+            db.cards.due.isSmallerOrEqualValue(now),
+      );
+      final newExpr = db.cards.id.count(filter: db.cards.state.equals(0));
 
-      final dueQuery = db.selectOnly(db.cards)
-        ..addColumns([countExpr])
-        ..where(
-          activeFilter &
-              db.cards.state.isBiggerThanValue(0) &
-              db.cards.due.isSmallerOrEqualValue(now),
-        );
-      final dueCount =
-          await dueQuery.map((row) => row.read(countExpr)).getSingleOrNull() ??
-          0;
-
-      final newQuery = db.selectOnly(db.cards)
-        ..addColumns([countExpr])
-        ..where(activeFilter & db.cards.state.equals(0));
-      final newCount =
-          await newQuery.map((row) => row.read(countExpr)).getSingleOrNull() ??
-          0;
+      final row =
+          await (db.selectOnly(db.cards)
+                ..addColumns([dueExpr, newExpr])
+                ..where(activeFilter))
+              .getSingleOrNull();
+      final dueCount = row?.read(dueExpr) ?? 0;
+      final newCount = row?.read(newExpr) ?? 0;
 
       await updateWidget(dueCount: dueCount, newCount: newCount);
     } catch (_) {

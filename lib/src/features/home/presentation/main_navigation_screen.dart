@@ -8,10 +8,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/services/home_widget_service.dart';
+import '../../backup_transfer/data/services/rolling_backup_service.dart';
+import '../../decks/presentation/controllers/deck_list_controller.dart';
 import '../../decks/presentation/deck_list_screen.dart';
+import '../../media/data/services/media_service.dart';
 import '../../settings/data/haptic_service.dart';
 import '../../settings/presentation/controllers/app_settings_providers.dart';
 import '../../settings/presentation/settings_screen.dart';
+import '../../stats/presentation/controllers/stats_controller.dart';
 import '../../stats/presentation/stats_screen.dart';
 
 class MainNavigationScreen extends ConsumerStatefulWidget {
@@ -24,24 +28,29 @@ class MainNavigationScreen extends ConsumerStatefulWidget {
       _MainNavigationScreenState();
 }
 
-class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
+class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
+    with WidgetsBindingObserver {
+  static const _menuChannel = MethodChannel('com.repetita.app/menu');
+
   late int _currentIndex;
   final Set<int> _activatedIndices = {0};
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex;
+    WidgetsBinding.instance.addObserver(this);
+    _currentIndex = widget.initialIndex.clamp(0, 2);
     _activatedIndices.add(_currentIndex);
 
-    const MethodChannel('com.repetita.app/menu')
-        .setMethodCallHandler((call) async {
-          if (call.method == 'openPreferences') {
-            _onDestinationSelected(2);
-          }
-        });
+    _menuChannel.setMethodCallHandler((call) async {
+      if (!mounted) return;
+      if (call.method == 'openPreferences') {
+        _onDestinationSelected(2);
+      }
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       ref.read(rollingBackupServiceProvider).checkAndPerformAutoBackup();
       final db = ref.read(databaseProvider);
       ref.read(homeWidgetServiceProvider).syncWithDatabase(db);
@@ -52,10 +61,27 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
     });
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      ref.invalidate(deckListControllerProvider);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _menuChannel.setMethodCallHandler(null);
+    super.dispose();
+  }
+
   void _onDestinationSelected(int index) {
     if (_currentIndex == index) return;
     final hapticIntensity = ref.read(hapticFeedbackControllerProvider);
     ref.read(hapticServiceProvider).triggerSelection(hapticIntensity);
+    if (index == 1) {
+      ref.invalidate(statsControllerProvider);
+    }
     setState(() {
       _currentIndex = index;
       _activatedIndices.add(index);

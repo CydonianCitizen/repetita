@@ -17,8 +17,6 @@ class ImageViewerDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bytes = imageFile.existsSync() ? imageFile.readAsBytesSync() : null;
-
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: EdgeInsets.zero,
@@ -29,9 +27,11 @@ class ImageViewerDialog extends StatelessWidget {
               minScale: 0.5,
               maxScale: 6.0,
               child: Center(
-                child: bytes != null
-                    ? Image.memory(bytes, fit: BoxFit.contain)
-                    : const SizedBox.shrink(),
+                child: Image.file(
+                  imageFile,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
               ),
             ),
           ),

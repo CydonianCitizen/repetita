@@ -4,13 +4,22 @@ import 'dart:math' as math;
 
 import 'package:archive/archive_io.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 import '../../../../core/database/app_database.dart';
+import '../../../../core/database/database_provider.dart';
 import '../../../media/data/services/audio_service.dart';
 import '../../../media/data/services/media_service.dart';
 import '../../../media/utils/media_content_renderer.dart';
+
+final ankiExportServiceProvider = Provider<AnkiExportService>(
+  (ref) => AnkiExportService(
+    ref.watch(databaseProvider),
+    mediaService: ref.watch(mediaServiceProvider),
+  ),
+);
 
 /// Service responsible for exporting Repetita cards and decks into Anki (.apkg) format.
 class AnkiExportService {
@@ -96,17 +105,27 @@ class AnkiExportService {
       try {
         final crtSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
         _createAnkiSchema(ankiDb);
-        _populateColTable(ankiDb, targetDecks, crtSeconds);
-        _populateNotesAndCards(
-          ankiDb,
-          cards,
-          targetDecks,
-          tagsByCard,
-          crtSeconds,
-        );
+        ankiDb.execute('BEGIN TRANSACTION');
+        try {
+          _populateColTable(ankiDb, targetDecks, crtSeconds);
+          final cardIdMap = _populateNotesAndCards(
+            ankiDb,
+            cards,
+            tagsByCard,
+            crtSeconds,
+          );
 
-        if (includeRevlog && cards.isNotEmpty) {
-          await _populateRevlog(ankiDb, cards.map((c) => c.id).toSet());
+          if (includeRevlog && cards.isNotEmpty) {
+            await _populateRevlog(
+              ankiDb,
+              cards.map((c) => c.id).toSet(),
+              cardIdMap,
+            );
+          }
+          ankiDb.execute('COMMIT');
+        } catch (_) {
+          ankiDb.execute('ROLLBACK');
+          rethrow;
         }
       } finally {
         ankiDb.close();
@@ -136,11 +155,17 @@ class AnkiExportService {
       if (mediaService != null) {
         await mediaService!.getMediaDirectory();
         for (final mediaName in referencedMedia) {
-          final file = mediaService!.getMediaFile(mediaName);
+          final File file;
+          try {
+            file = mediaService!.getMediaFile(mediaName);
+          } on ArgumentError {
+            // Skip unsafe/traversal media references to prevent file exfiltration
+            continue;
+          }
           if (file.existsSync()) {
             final entryName = mediaIdx.toString();
             encoder.addFileSync(file, entryName);
-            mediaMap[entryName] = mediaName;
+            mediaMap[entryName] = p.basename(file.path);
             mediaIdx++;
           }
         }
@@ -399,16 +424,16 @@ class AnkiExportService {
     );
   }
 
-  void _populateNotesAndCards(
+  Map<int, int> _populateNotesAndCards(
     sqlite.Database ankiDb,
     List<Card> cards,
-    List<Deck> targetDecks,
     Map<int, List<String>> tagsByCard,
     int crtSeconds,
   ) {
     final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     final crtDate = DateTime.fromMillisecondsSinceEpoch(crtSeconds * 1000);
+    final cardIdMap = <int, int>{};
 
     final noteStmt = ankiDb.prepare(
       'INSERT INTO notes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -469,7 +494,8 @@ class AnkiExportService {
                   ? card.due.millisecondsSinceEpoch ~/ 1000
                   : card.due.difference(crtDate).inDays);
         final ord = card.clozeIndex != null ? (card.clozeIndex! - 1) : 0;
-        final cardAnkiId = autoNoteCounter * 10 + i;
+        final cardAnkiId = nowMs + i + 1;
+        cardIdMap[card.id] = cardAnkiId;
 
         cardStmt.execute([
           cardAnkiId,
@@ -500,9 +526,14 @@ class AnkiExportService {
       noteStmt.close();
       cardStmt.close();
     }
+    return cardIdMap;
   }
 
-  Future<void> _populateRevlog(sqlite.Database ankiDb, Set<int> cardIds) async {
+  Future<void> _populateRevlog(
+    sqlite.Database ankiDb,
+    Set<int> cardIds,
+    Map<int, int> cardIdMap,
+  ) async {
     if (cardIds.isEmpty) return;
     final idList = cardIds.toList();
     const chunkSize = 500;
@@ -523,6 +554,8 @@ class AnkiExportService {
     try {
       int lastId = 0;
       for (final log in logs) {
+        final ankiCardId = cardIdMap[log.cardId];
+        if (ankiCardId == null) continue;
         int id = log.reviewedAt.millisecondsSinceEpoch;
         if (id <= lastId) {
           id = lastId + 1;
@@ -531,7 +564,7 @@ class AnkiExportService {
         final factor = ((log.easinessFactor) * 1000).round();
         stmt.execute([
           id,
-          log.cardId,
+          ankiCardId,
           -1,
           log.rating,
           log.scheduledDays, // ivl

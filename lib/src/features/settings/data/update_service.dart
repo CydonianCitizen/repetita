@@ -30,12 +30,15 @@ class UpdateService {
   final String repoName;
   final ReleaseDataFetcher _fetcher;
 
+  static const int _maxResponseBytes = 512 * 1024; // 512 KB
+
   static Future<String> _defaultFetcher(Uri uri) async {
     final client = HttpClient();
     client.connectionTimeout = const Duration(seconds: 6);
 
     try {
       final request = await client.getUrl(uri);
+      request.followRedirects = false;
       request.headers.set(HttpHeaders.userAgentHeader, 'Repetita-App');
       request.headers.set(
         HttpHeaders.acceptHeader,
@@ -47,9 +50,10 @@ class UpdateService {
       );
       if (response.statusCode == HttpStatus.notFound) {
         // No releases published yet on this repository
+        // Path is /repos/<owner>/<repo>/releases/latest
         final segments = uri.pathSegments;
-        final repoPath = segments.length >= 2
-            ? '${segments[0]}/${segments[1]}'
+        final repoPath = segments.length >= 3 && segments[0] == 'repos'
+            ? '${segments[1]}/${segments[2]}/releases'
             : '';
         return jsonEncode(<String, dynamic>{
           'tag_name': '',
@@ -69,8 +73,16 @@ class UpdateService {
         );
       }
 
-      final responseBody = await response.transform(utf8.decoder).join();
-      return responseBody;
+      final chunks = <int>[];
+      await for (final chunk in response.timeout(const Duration(seconds: 6))) {
+        if (chunks.length + chunk.length > _maxResponseBytes) {
+          throw const UpdateCheckException(
+            'Release response exceeded maximum allowed size.',
+          );
+        }
+        chunks.addAll(chunk);
+      }
+      return utf8.decode(chunks);
     } on SocketException catch (_) {
       throw const UpdateCheckException('Device appears to be offline.');
     } on HandshakeException catch (_) {
@@ -83,6 +95,21 @@ class UpdateService {
     } finally {
       client.close();
     }
+  }
+
+  String _validatedReleaseUrl(dynamic rawUrl) {
+    final fallback = 'https://github.com/$repoOwner/$repoName/releases';
+    if (rawUrl is! String || rawUrl.isEmpty) return fallback;
+    final parsed = Uri.tryParse(rawUrl);
+    if (parsed == null ||
+        parsed.scheme != 'https' ||
+        parsed.host != 'github.com' ||
+        !parsed.path.toLowerCase().startsWith(
+          '/${repoOwner.toLowerCase()}/${repoName.toLowerCase()}/',
+        )) {
+      return fallback;
+    }
+    return parsed.toString();
   }
 
   Future<UpdateInfo> checkForUpdates({required String currentVersion}) async {
@@ -111,12 +138,18 @@ class UpdateService {
       throw UpdateCheckException('Malformed release payload from server: $e');
     }
 
-    final tagName = data['tag_name'] as String? ?? '';
-    final releaseUrl =
-        data['html_url'] as String? ??
-        'https://github.com/$repoOwner/$repoName/releases';
-    final releaseNotes = data['body'] as String?;
-    final publishedStr = data['published_at'] as String?;
+    final rawTag = data['tag_name'];
+    if (rawTag != null && rawTag is! String) {
+      throw const UpdateCheckException(
+        'Malformed release payload: invalid tag_name type',
+      );
+    }
+    final tagName = (rawTag as String?) ?? '';
+    final releaseUrl = _validatedReleaseUrl(data['html_url']);
+    final releaseNotes = data['body'] is String ? data['body'] as String : null;
+    final publishedStr = data['published_at'] is String
+        ? data['published_at'] as String
+        : null;
     final publishedAt = publishedStr != null
         ? DateTime.tryParse(publishedStr)
         : null;

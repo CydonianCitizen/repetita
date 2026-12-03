@@ -2,7 +2,7 @@ class MediaContentRenderer {
   const MediaContentRenderer._();
 
   static final RegExp markdownImageRegex = RegExp(
-    r'!\[(.*?)\]\((media:\/\/[^\s\)]+|[^\s\)]+)\)',
+    r'!\[([^\]]*)\]\((media:\/\/[^\s\)]+|[^\s\)]+)\)',
   );
   static final RegExp directMediaRegex = RegExp(
     r'(media:\/\/[a-zA-Z0-9_\-\.]+)',

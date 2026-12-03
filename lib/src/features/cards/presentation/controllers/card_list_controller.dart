@@ -40,7 +40,7 @@ final filteredDeckCardsProvider = Provider.autoDispose.family<List<Card>, int>((
 ) {
   final cards =
       ref.watch(cardListControllerProvider(deckId)).value ?? const <Card>[];
-  final selectedTagId = ref.watch(deckTagFilterProvider);
+  final selectedTagId = ref.watch(deckTagFilterProvider(deckId));
   final selectedFlag = ref.watch(deckCardFlagFilterProvider);
   final searchQuery = ref.watch(deckCardSearchQueryProvider).toLowerCase();
 

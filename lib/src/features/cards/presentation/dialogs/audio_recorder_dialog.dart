@@ -7,10 +7,10 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
-import '../../../../core/database/database_provider.dart';
 import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../../media/data/services/audio_playback_service.dart';
 import '../../../media/data/services/audio_service.dart';
+import '../../../media/data/services/media_service.dart';
 
 enum RecordState { idle, recording, recorded }
 
@@ -39,8 +39,10 @@ class _AudioRecorderDialogState extends ConsumerState<AudioRecorderDialog> {
   RecordState _state = RecordState.idle;
   int _secondsRecorded = 0;
   Timer? _timer;
+  StreamSubscription<dynamic>? _playerStateSub;
   String? _tempFilePath;
   bool _isPlayingPreview = false;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -48,7 +50,7 @@ class _AudioRecorderDialogState extends ConsumerState<AudioRecorderDialog> {
     _recorder = widget.recorder ?? AudioRecorder();
     _playback = widget.playbackService ?? AudioPlaybackService();
 
-    _playback.onPlayerStateChanged.listen((state) {
+    _playerStateSub = _playback.onPlayerStateChanged.listen((state) {
       if (mounted) {
         setState(() {
           _isPlayingPreview = _playback.currentSource != null;
@@ -57,11 +59,23 @@ class _AudioRecorderDialogState extends ConsumerState<AudioRecorderDialog> {
     });
   }
 
+  void _deleteTempFile(String? path) {
+    if (path == null) return;
+    try {
+      final file = File(path);
+      if (file.existsSync()) {
+        file.deleteSync();
+      }
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
     _timer?.cancel();
+    unawaited(_playerStateSub?.cancel());
+    _deleteTempFile(_tempFilePath);
     if (widget.recorder == null) {
-      _recorder.dispose();
+      unawaited(_recorder.dispose());
     }
     if (widget.playbackService == null) {
       _playback.dispose();
@@ -104,6 +118,12 @@ class _AudioRecorderDialogState extends ConsumerState<AudioRecorderDialog> {
         path: targetPath,
       );
 
+      if (!mounted) {
+        _deleteTempFile(targetPath);
+        return;
+      }
+
+      _deleteTempFile(_tempFilePath);
       setState(() {
         _state = RecordState.recording;
         _secondsRecorded = 0;
@@ -129,6 +149,7 @@ class _AudioRecorderDialogState extends ConsumerState<AudioRecorderDialog> {
     _timer?.cancel();
     try {
       final path = await _recorder.stop();
+      if (!mounted) return;
       setState(() {
         _state = RecordState.recorded;
         if (path != null) _tempFilePath = path;
@@ -157,21 +178,35 @@ class _AudioRecorderDialogState extends ConsumerState<AudioRecorderDialog> {
   }
 
   Future<void> _insertAndClose() async {
-    if (_tempFilePath == null) return;
-    final file = File(_tempFilePath!);
+    if (_isSaving || _tempFilePath == null) return;
+    final path = _tempFilePath!;
+    final file = File(path);
     if (!file.existsSync()) return;
 
-    final bytes = await file.readAsBytes();
-    final mediaService = ref.read(mediaServiceProvider);
+    _isSaving = true;
+    try {
+      final bytes = await file.readAsBytes();
+      final mediaService = ref.read(mediaServiceProvider);
 
-    final mediaData = await mediaService.saveAudioBytes(
-      bytes,
-      originalFileName: p.basename(_tempFilePath!),
-    );
+      final mediaData = await mediaService.saveAudioBytes(
+        bytes,
+        originalFileName: p.basename(path),
+      );
 
-    if (mounted) {
-      Navigator.of(context)
-          .pop(AudioService.formatSoundTag(mediaData.fileName));
+      _deleteTempFile(path);
+      _tempFilePath = null;
+
+      if (mounted) {
+        Navigator.of(context)
+            .pop(AudioService.formatSoundTag(mediaData.fileName));
+      }
+    } catch (e) {
+      _isSaving = false;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to save recording: $e')),
+        );
+      }
     }
   }
 
@@ -256,7 +291,8 @@ class _AudioRecorderDialogState extends ConsumerState<AudioRecorderDialog> {
                     tooltip: 'Re-record',
                     icon: const Icon(Icons.refresh_rounded),
                     onPressed: () {
-                      _playback.stop();
+                      unawaited(_playback.stop());
+                      _deleteTempFile(_tempFilePath);
                       setState(() {
                         _state = RecordState.idle;
                         _secondsRecorded = 0;

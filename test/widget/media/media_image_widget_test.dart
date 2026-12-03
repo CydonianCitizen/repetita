@@ -67,10 +67,12 @@ void main() {
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
       );
 
-      final media = await mediaService.saveImageBytes(
-        pngBytes,
-        originalFileName: 'pixel.png',
-      );
+      final media = (await tester.runAsync(
+        () => mediaService.saveImageBytes(
+          pngBytes,
+          originalFileName: 'pixel.png',
+        ),
+      ))!;
 
       await tester.pumpWidget(createSubject(media.fileName));
       await tester.pump();
@@ -88,10 +90,12 @@ void main() {
       final pngBytes = base64Decode(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
       );
-      final media = await mediaService.saveImageBytes(
-        pngBytes,
-        originalFileName: 'pixel.png',
-      );
+      final media = (await tester.runAsync(
+        () => mediaService.saveImageBytes(
+          pngBytes,
+          originalFileName: 'pixel.png',
+        ),
+      ))!;
       final file = mediaService.getMediaFile(media.fileName);
 
       await tester.pumpWidget(

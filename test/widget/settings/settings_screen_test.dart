@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:repetita/src/core/l10n/generated/app_localizations.dart';
+import 'package:repetita/src/features/settings/data/notification_service.dart';
 import 'package:repetita/src/features/settings/data/update_service.dart';
 import 'package:repetita/src/features/settings/domain/animation_level.dart';
 import 'package:repetita/src/features/settings/domain/app_theme_mode.dart';
@@ -95,7 +96,13 @@ void main() {
           tester.view.resetDevicePixelRatio();
         });
 
-        final container = ProviderContainer();
+        final container = ProviderContainer(
+          overrides: [
+            notificationServiceProvider.overrideWithValue(
+              _FakeSuccessNotificationService(),
+            ),
+          ],
+        );
         addTearDown(container.dispose);
 
         await tester.pumpWidget(buildSubject(container: container));
@@ -134,7 +141,13 @@ void main() {
           tester.view.resetDevicePixelRatio();
         });
 
-        final container = ProviderContainer();
+        final container = ProviderContainer(
+          overrides: [
+            notificationServiceProvider.overrideWithValue(
+              _FakeSuccessNotificationService(),
+            ),
+          ],
+        );
         addTearDown(container.dispose);
 
         await tester.pumpWidget(buildSubject(container: container));
@@ -175,7 +188,13 @@ void main() {
           tester.view.resetDevicePixelRatio();
         });
 
-        final container = ProviderContainer();
+        final container = ProviderContainer(
+          overrides: [
+            notificationServiceProvider.overrideWithValue(
+              _FakeSuccessNotificationService(),
+            ),
+          ],
+        );
         addTearDown(container.dispose);
 
         await tester.pumpWidget(buildSubject(container: container));
@@ -232,7 +251,13 @@ void main() {
           tester.view.resetDevicePixelRatio();
         });
 
-        final container = ProviderContainer();
+        final container = ProviderContainer(
+          overrides: [
+            notificationServiceProvider.overrideWithValue(
+              _FakeSuccessNotificationService(),
+            ),
+          ],
+        );
         addTearDown(container.dispose);
 
         await tester.pumpWidget(buildSubject(container: container));
@@ -287,7 +312,13 @@ void main() {
           tester.view.resetDevicePixelRatio();
         });
 
-        final container = ProviderContainer();
+        final container = ProviderContainer(
+          overrides: [
+            notificationServiceProvider.overrideWithValue(
+              _FakeSuccessNotificationService(),
+            ),
+          ],
+        );
         addTearDown(container.dispose);
 
         await tester.pumpWidget(buildSubject(container: container));
@@ -595,6 +626,31 @@ void main() {
       },
     );
   });
+}
+
+class _FakeSuccessNotificationService extends NotificationService {
+  @override
+  Future<bool> initialize() async => true;
+
+  @override
+  Future<bool> requestPermissions() async => true;
+
+  @override
+  Future<bool> scheduleDailyReminder({
+    required int hour,
+    required int minute,
+    required String title,
+    required String body,
+  }) async => true;
+
+  @override
+  Future<bool> cancelReminder() async => true;
+
+  @override
+  Future<bool> showTestNotification({
+    required String title,
+    required String body,
+  }) async => true;
 }
 
 class ConsumerWidgetApp extends ConsumerWidget {

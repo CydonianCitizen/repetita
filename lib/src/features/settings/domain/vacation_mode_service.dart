@@ -1,4 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/database/app_database.dart';
+import '../../../core/database/database_provider.dart';
+
+final vacationModeServiceProvider = Provider<VacationModeService>(
+  (ref) => VacationModeService(ref.watch(databaseProvider)),
+);
 
 class VacationModeService {
   VacationModeService(this.db);
@@ -20,30 +27,35 @@ class VacationModeService {
   }
 
   Future<void> startVacation([DateTime? startDate]) async {
-    final effectiveStart = (startDate ?? DateTime.now()).toUtc();
-    await db.setSetting(_keyVacationActive, 'true');
-    await db.setSetting(_keyVacationStart, effectiveStart.toIso8601String());
+    await db.transaction(() async {
+      if (await isVacationActive()) return;
+      final effectiveStart = (startDate ?? DateTime.now()).toUtc();
+      await db.setSetting(_keyVacationActive, 'true');
+      await db.setSetting(_keyVacationStart, effectiveStart.toIso8601String());
+    });
   }
 
   Future<int> endVacation({DateTime? resumeDate}) async {
-    final isActive = await isVacationActive();
-    if (!isActive) return 0;
+    return db.transaction(() async {
+      final isActive = await isVacationActive();
+      if (!isActive) return 0;
 
-    final start = await getVacationStartDate();
-    final effectiveResume = (resumeDate ?? DateTime.now()).toUtc();
+      final start = await getVacationStartDate();
+      final effectiveResume = (resumeDate ?? DateTime.now()).toUtc();
 
-    int days = 0;
-    if (start != null) {
-      days = effectiveResume.difference(start).inDays;
-    }
+      int days = 0;
+      if (start != null) {
+        days = effectiveResume.difference(start).inDays;
+      }
 
-    int shiftedCount = 0;
-    if (days > 0) {
-      shiftedCount = await db.cardsDao.shiftDueDatesForVacation(days);
-    }
+      int shiftedCount = 0;
+      if (days > 0) {
+        shiftedCount = await db.cardsDao.shiftDueDatesForVacation(days);
+      }
 
-    await db.setSetting(_keyVacationActive, 'false');
-    await db.setSetting(_keyVacationStart, '');
-    return shiftedCount;
+      await db.setSetting(_keyVacationActive, 'false');
+      await db.setSetting(_keyVacationStart, '');
+      return shiftedCount;
+    });
   }
 }

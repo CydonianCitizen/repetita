@@ -38,6 +38,8 @@ class FlipCardView extends ConsumerStatefulWidget {
 
 class _FlipCardViewState extends ConsumerState<FlipCardView> {
   late bool _isCloze;
+  late bool _isIo;
+  ImageOcclusionData? _ioData;
   late String _promptText;
   late String _answerText;
   late List<ClozeSegment> _promptSegments;
@@ -72,6 +74,8 @@ class _FlipCardViewState extends ConsumerState<FlipCardView> {
   void _recomputeCardData() {
     final activeIndex = widget.card.activeClozeIndex;
     _isCloze = widget.card.isCloze;
+    _isIo = widget.card.isImageOcclusion;
+    _ioData = _isIo ? ImageOcclusionParser.parse(widget.card.front) : null;
     _promptText = ClozeParser.renderClozePrompt(
       widget.card.front,
       activeIndex: activeIndex,
@@ -123,16 +127,16 @@ class _FlipCardViewState extends ConsumerState<FlipCardView> {
     final isReduced =
         animLevel.isReduced || MediaQuery.of(context).disableAnimations;
 
-    final frontCard = RepaintBoundary(
+    Widget buildFront() => RepaintBoundary(
       child: _buildFrontCard(context, colorScheme, theme, l10n),
     );
-    final backCard = RepaintBoundary(
+    Widget buildBack() => RepaintBoundary(
       child: _buildBackCard(context, colorScheme, theme, l10n),
     );
 
     Widget cardBody;
     if (isReduced) {
-      cardBody = widget.isAnswerRevealed ? backCard : frontCard;
+      cardBody = widget.isAnswerRevealed ? buildBack() : buildFront();
     } else {
       cardBody = TweenAnimationBuilder<double>(
         key: ValueKey(widget.card.id),
@@ -155,9 +159,9 @@ class _FlipCardViewState extends ConsumerState<FlipCardView> {
                 ? Transform(
                     alignment: Alignment.center,
                     transform: Matrix4.identity()..rotateY(math.pi),
-                    child: backCard,
+                    child: buildBack(),
                   )
-                : frontCard,
+                : buildFront(),
           );
         },
       );
@@ -187,8 +191,8 @@ class _FlipCardViewState extends ConsumerState<FlipCardView> {
     AppLocalizations? l10n,
   ) {
     final isCloze = _isCloze;
-    final isIo = widget.card.isImageOcclusion;
-    final ioData = isIo ? ImageOcclusionParser.parse(widget.card.front) : null;
+    final isIo = _isIo;
+    final ioData = _ioData;
     final typeInEnabled = ref.watch(typeInPracticeControllerProvider);
     final promptBadgeText = isIo
         ? ((l10n?.imageOcclusion ?? 'IMAGE OCCLUSION').toUpperCase())
@@ -383,8 +387,8 @@ class _FlipCardViewState extends ConsumerState<FlipCardView> {
     AppLocalizations? l10n,
   ) {
     final isCloze = _isCloze;
-    final isIo = widget.card.isImageOcclusion;
-    final ioData = isIo ? ImageOcclusionParser.parse(widget.card.front) : null;
+    final isIo = _isIo;
+    final ioData = _ioData;
     final typeInEnabled = ref.watch(typeInPracticeControllerProvider);
     final answerText = isCloze ? _answerText : widget.card.back;
     final answerDirection = TextDirectionUtils.getDirection(answerText);
@@ -454,7 +458,11 @@ class _FlipCardViewState extends ConsumerState<FlipCardView> {
             ),
             const SizedBox(height: 16),
             Text(
-              isCloze
+              _isIo
+                  ? (_ioData?.activeBox?.label?.isNotEmpty == true
+                        ? 'Image Occlusion — ${_ioData!.activeBox!.label}'
+                        : 'Image Occlusion')
+                  : isCloze
                   ? _promptText
                   : MediaContentRenderer.stripMediaTags(widget.card.front),
               maxLines: 2,

@@ -50,7 +50,7 @@ final class StatsControllerProvider
   }
 }
 
-String _$statsControllerHash() => r'a42ee21f111ec12d6244ccf52516414b2e621ca2';
+String _$statsControllerHash() => r'059a9cdc18a1f624df47fa516c04734180a1730f';
 
 final class StatsControllerFamily extends $Family
     with

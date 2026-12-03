@@ -8,6 +8,7 @@ import 'package:repetita/src/core/algorithms/fsrs/models/record_log.dart';
 import 'package:repetita/src/core/algorithms/fsrs/optimizer/fsrs_optimizer_models.dart';
 import 'package:repetita/src/core/algorithms/fsrs/stability_curve_calculator.dart';
 import 'package:repetita/src/core/algorithms/sm2/sm2_engine.dart';
+import 'package:repetita/src/core/database/db_setting_helper.dart';
 import 'package:repetita/src/features/settings/domain/srs_algorithm.dart';
 import 'package:repetita/src/features/settings/presentation/controllers/app_settings_providers.dart';
 import 'package:repetita/src/features/settings/presentation/controllers/fsrs_parameters_controller.dart';
@@ -101,16 +102,11 @@ void main() {
       expect(clampedPoints.length, equals(2));
     });
 
-    test('Optimizer models serialization and progress calculations', () {
+    test('Optimizer models progress calculations', () {
       const item = ReviewHistoryItem(rating: 3, elapsedDays: 2.5);
-      final itemJson = item.toJson();
-      expect(ReviewHistoryItem.fromJson(itemJson).rating, equals(3));
-      expect(ReviewHistoryItem.fromJson(itemJson).elapsedDays, equals(2.5));
-
       const history = CardReviewHistory(cardId: 42, reviews: [item]);
-      final historyJson = history.toJson();
-      expect(CardReviewHistory.fromJson(historyJson).cardId, equals(42));
-      expect(CardReviewHistory.fromJson(historyJson).reviews.length, equals(1));
+      expect(history.cardId, equals(42));
+      expect(history.reviews.length, equals(1));
 
       const progress = OptimizationProgress(
         iteration: 20,
@@ -136,11 +132,9 @@ void main() {
         sampleCount: 500,
         iterationCount: 40,
       );
-      final resultJson = result.toJson();
-      final fromJson = OptimizationResult.fromJson(resultJson);
-      expect(fromJson.sampleCount, equals(500));
-      expect(fromJson.improvementPercentage, equals(20.0));
-      expect(fromJson.iterationCount, equals(40));
+      expect(result.sampleCount, equals(500));
+      expect(result.improvementPercentage, equals(20.0));
+      expect(result.iterationCount, equals(40));
     });
 
     test('FsrsCard and RecordLog value equality', () {
@@ -254,8 +248,13 @@ void main() {
   });
 }
 
-class _MockAlgorithmNotifier extends SrsAlgorithmController {
-  _MockAlgorithmNotifier(this.initialAlgorithm);
+class _MockAlgorithmNotifier extends EnumSettingNotifier<SrsAlgorithm> {
+  _MockAlgorithmNotifier(this.initialAlgorithm)
+    : super(
+        'app_srs_algorithm',
+        defaultValue: initialAlgorithm,
+        values: SrsAlgorithm.values,
+      );
   final SrsAlgorithm initialAlgorithm;
 
   @override

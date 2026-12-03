@@ -45,8 +45,9 @@ class ExamPlanCard extends StatelessWidget {
       );
     }
 
-    final newCardsCount = cards.where((c) => c.state == 0).length;
-    final reviewCardsCount = cards.where((c) => c.state != 0).length;
+    final activeCards = cards.where((c) => !c.isSuspended);
+    final newCardsCount = activeCards.where((c) => c.state == 0).length;
+    final reviewCardsCount = activeCards.where((c) => c.state != 0).length;
 
     const planner = ExamStudyPlanner();
     final plan = planner.calculatePlan(
@@ -165,9 +166,9 @@ class ExamPlanCard extends StatelessWidget {
                 icon: Icons.track_changes_rounded,
                 label:
                     l10n?.retentionTarget(
-                      (plan.suggestedRetention * 100).toInt(),
+                      (plan.suggestedRetention * 100).round(),
                     ) ??
-                    'Retention target: ${(plan.suggestedRetention * 100).toInt()}%',
+                    'Retention target: ${(plan.suggestedRetention * 100).round()}%',
               ),
             ],
           ),

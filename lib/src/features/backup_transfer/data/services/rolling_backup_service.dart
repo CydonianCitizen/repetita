@@ -1,10 +1,19 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../../core/database/database_provider.dart';
 import 'backup_service.dart';
+
+final rollingBackupServiceProvider = Provider<RollingBackupService>(
+  (ref) => RollingBackupService(
+    backupService: ref.watch(backupServiceProvider),
+    db: ref.watch(databaseProvider),
+  ),
+);
 
 class RollingBackupService {
   RollingBackupService({
@@ -17,19 +26,32 @@ class RollingBackupService {
   final AppDatabase db;
   final Directory? backupDir;
 
+  Future<File?>? _inFlight;
+
   static const String keyLastAutoBackup = 'last_auto_backup_timestamp';
+
+  static String _fixedTimestamp(DateTime utc) {
+    final y = utc.year.toString().padLeft(4, '0');
+    final mo = utc.month.toString().padLeft(2, '0');
+    final d = utc.day.toString().padLeft(2, '0');
+    final h = utc.hour.toString().padLeft(2, '0');
+    final mi = utc.minute.toString().padLeft(2, '0');
+    final s = utc.second.toString().padLeft(2, '0');
+    final ms = utc.millisecond.toString().padLeft(3, '0');
+    return '$y-$mo-${d}T$h-$mi-$s.${ms}Z';
+  }
 
   Future<Directory> _resolveDirectory() async {
     if (backupDir != null) {
-      if (!backupDir!.existsSync()) {
-        backupDir!.createSync(recursive: true);
+      if (!await backupDir!.exists()) {
+        await backupDir!.create(recursive: true);
       }
       return backupDir!;
     }
     final appDocDir = await getApplicationDocumentsDirectory();
     final autoBackupDir = Directory(p.join(appDocDir.path, 'backups', 'auto'));
-    if (!autoBackupDir.existsSync()) {
-      autoBackupDir.createSync(recursive: true);
+    if (!await autoBackupDir.exists()) {
+      await autoBackupDir.create(recursive: true);
     }
     return autoBackupDir;
   }
@@ -37,6 +59,28 @@ class RollingBackupService {
   Future<File?> checkAndPerformAutoBackup({
     int intervalHours = 5,
     int retentionCount = 8,
+    DateTime? now,
+  }) {
+    final existing = _inFlight;
+    if (existing != null) return existing;
+
+    final future = _performAutoBackup(
+      intervalHours: intervalHours,
+      retentionCount: retentionCount,
+      now: now,
+    );
+    _inFlight = future;
+    future.whenComplete(() {
+      if (identical(_inFlight, future)) {
+        _inFlight = null;
+      }
+    });
+    return future;
+  }
+
+  Future<File?> _performAutoBackup({
+    required int intervalHours,
+    required int retentionCount,
     DateTime? now,
   }) async {
     final effectiveNow = (now ?? DateTime.now()).toUtc();
@@ -53,13 +97,15 @@ class RollingBackupService {
     }
 
     final dir = await _resolveDirectory();
-    final dateStr = effectiveNow.toIso8601String().replaceAll(':', '-');
-    final backupFile = File(p.join(dir.path, 'backup_$dateStr.json'));
+    final dateStr = _fixedTimestamp(effectiveNow);
+    final backupPath = p.join(dir.path, 'backup_$dateStr.json');
+    final tmpFile = File('$backupPath.tmp');
 
     final payloadJson = await backupService.exportJsonPayload(
       now: effectiveNow,
     );
-    await backupFile.writeAsString(payloadJson);
+    await tmpFile.writeAsString(payloadJson, flush: true);
+    final backupFile = await tmpFile.rename(backupPath);
 
     await db.setSetting(keyLastAutoBackup, effectiveNow.toIso8601String());
 
@@ -69,15 +115,16 @@ class RollingBackupService {
   }
 
   Future<void> _enforceRetention(Directory dir, int maxCount) async {
-    final backups = await listAutoBackups();
-    if (backups.length <= maxCount) return;
+    final safeMaxCount = maxCount < 0 ? 0 : maxCount;
+    final backups = await getAutoBackups(backupDir: dir);
+    if (backups.length <= safeMaxCount) return;
 
     // backups is sorted newest to oldest. Oldest are at the end.
-    final filesToDelete = backups.sublist(maxCount);
+    final filesToDelete = backups.sublist(safeMaxCount);
     for (final file in filesToDelete) {
       try {
-        if (file.existsSync()) {
-          file.deleteSync();
+        if (await file.exists()) {
+          await file.delete();
         }
       } catch (_) {}
     }
@@ -91,16 +138,17 @@ class RollingBackupService {
       final appDocDir = await getApplicationDocumentsDirectory();
       dir = Directory(p.join(appDocDir.path, 'backups', 'auto'));
     }
-    if (!dir.existsSync()) return [];
+    if (!await dir.exists()) return [];
 
-    final files = dir
-        .listSync()
-        .whereType<File>()
+    final files = await dir
+        .list(followLinks: false)
         .where(
-          (f) =>
-              p.basename(f.path).startsWith('backup_') &&
-              f.path.endsWith('.json'),
+          (entity) =>
+              entity is File &&
+              p.basename(entity.path).startsWith('backup_') &&
+              entity.path.endsWith('.json'),
         )
+        .cast<File>()
         .toList();
 
     files.sort((a, b) => b.path.compareTo(a.path)); // Newest first

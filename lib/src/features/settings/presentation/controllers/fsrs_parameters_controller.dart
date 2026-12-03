@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/algorithms/fsrs/models/fsrs_parameters.dart';
@@ -12,83 +13,94 @@ class FsrsParametersController extends _$FsrsParametersController {
   static const _customWeightsKey = 'fsrs_custom_weights';
 
   Future<void>? _loadFuture;
+  bool _hasLocalMutation = false;
 
   Future<void> ensureLoaded() => _loadFuture ??= _loadFromDb();
 
   @override
   FsrsParameters build() {
+    _hasLocalMutation = false;
     ensureLoaded();
     return const FsrsParameters();
   }
 
   Future<void> _loadFromDb() async {
-    final db = ref.read(databaseProvider);
-    final retentionStr = await db.getSetting(_retentionKey);
-    final maxIntervalStr = await db.getSetting(_maxIntervalKey);
-    final customWeightsStr = await db.getSetting(_customWeightsKey);
+    try {
+      final db = ref.read(databaseProvider);
+      final retentionStr = await db.getSetting(_retentionKey);
+      final maxIntervalStr = await db.getSetting(_maxIntervalKey);
+      final customWeightsStr = await db.getSetting(_customWeightsKey);
 
-    final retention = retentionStr != null
-        ? double.tryParse(retentionStr) ?? 0.9
-        : 0.9;
-    final maxInterval = maxIntervalStr != null
-        ? int.tryParse(maxIntervalStr) ?? 36500
-        : 36500;
-    final customWeights = FsrsParameters.decodeWeights(customWeightsStr);
+      if (!ref.mounted || _hasLocalMutation) return;
 
-    if (retention != 0.9 || maxInterval != 36500 || customWeights != null) {
-      if (ref.mounted) {
+      final retention = retentionStr != null
+          ? double.tryParse(retentionStr) ?? 0.9
+          : 0.9;
+      final maxInterval = maxIntervalStr != null
+          ? int.tryParse(maxIntervalStr) ?? 36500
+          : 36500;
+      final customWeights = FsrsParameters.decodeWeights(customWeightsStr);
+
+      if (retention != 0.9 || maxInterval != 36500 || customWeights != null) {
         state = FsrsParameters(
           requestRetention: retention,
           maximumInterval: maxInterval,
           w: customWeights ?? FsrsParameters.defaultWeights,
         );
       }
+    } catch (e) {
+      debugPrint('Failed to load FSRS parameters: $e');
     }
   }
 
   Future<void> setRequestRetention(double retention) async {
+    _hasLocalMutation = true;
     state = state.copyWith(requestRetention: retention);
     try {
       await ref
           .read(databaseProvider)
           .setSetting(_retentionKey, retention.toString());
     } catch (e) {
-      // ignore
+      debugPrint('Failed to save FSRS retention: $e');
     }
   }
 
   Future<void> setMaximumInterval(int maxInterval) async {
+    _hasLocalMutation = true;
     state = state.copyWith(maximumInterval: maxInterval);
     try {
       await ref
           .read(databaseProvider)
           .setSetting(_maxIntervalKey, maxInterval.toString());
     } catch (e) {
-      // ignore
+      debugPrint('Failed to save FSRS max interval: $e');
     }
   }
 
   Future<void> setCustomWeights(List<double> weights) async {
+    _hasLocalMutation = true;
     state = state.copyWith(w: weights);
     try {
       await ref
           .read(databaseProvider)
           .setSetting(_customWeightsKey, FsrsParameters.encodeWeights(weights));
     } catch (e) {
-      // ignore
+      debugPrint('Failed to save FSRS custom weights: $e');
     }
   }
 
   Future<void> resetWeightsToDefault() async {
+    _hasLocalMutation = true;
     state = state.copyWith(w: FsrsParameters.defaultWeights);
     try {
       await ref.read(databaseProvider).setSetting(_customWeightsKey, '');
     } catch (e) {
-      // ignore
+      debugPrint('Failed to reset FSRS weights: $e');
     }
   }
 
   Future<void> resetToDefaults() async {
+    _hasLocalMutation = true;
     state = const FsrsParameters();
     final db = ref.read(databaseProvider);
     try {
@@ -96,7 +108,7 @@ class FsrsParametersController extends _$FsrsParametersController {
       await db.setSetting(_maxIntervalKey, '36500');
       await db.setSetting(_customWeightsKey, '');
     } catch (e) {
-      // ignore
+      debugPrint('Failed to reset FSRS defaults: $e');
     }
   }
 }

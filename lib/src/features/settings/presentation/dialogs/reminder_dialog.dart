@@ -257,17 +257,32 @@ class ReminderDialog extends ConsumerWidget {
                           minute: reminder.minute,
                         ),
                       );
-                      if (picked != null) {
-                        await ref
-                            .read(reminderControllerProvider.notifier)
-                            .setTime(
-                              hour: picked.hour,
-                              minute: picked.minute,
-                              title:
-                                  l10n?.notificationTitle ??
-                                  'Time to review with repetita!',
-                              body: l10n?.notificationBody ?? 'You have spaced repetition flashcards due for review today.',
+                      if (picked != null && context.mounted) {
+                        try {
+                          await ref
+                              .read(reminderControllerProvider.notifier)
+                              .setTime(
+                                hour: picked.hour,
+                                minute: picked.minute,
+                                title:
+                                    l10n?.notificationTitle ??
+                                    'Time to review with repetita!',
+                                body:
+                                    l10n?.notificationBody ??
+                                    'You have spaced repetition flashcards due for review today.',
+                              );
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: const Text(
+                                  'Could not schedule reminder',
+                                ),
+                                backgroundColor: colorScheme.error,
+                              ),
                             );
+                          }
+                        }
                       }
                     },
                   ),

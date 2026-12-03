@@ -154,15 +154,23 @@ class _DeckDetailScreenState extends ConsumerState<DeckDetailScreen> {
                   cards: cards,
                   now: now,
                   onSetExamDate: () async {
+                    final firstDate = now;
+                    final lastDate = now.add(const Duration(days: 3650));
+                    final rawInitial =
+                        currentDeck.examDate ??
+                        now.add(const Duration(days: 30));
+                    final initialDate = rawInitial.isBefore(firstDate)
+                        ? firstDate
+                        : (rawInitial.isAfter(lastDate)
+                              ? lastDate
+                              : rawInitial);
                     final picked = await showDatePicker(
                       context: context,
-                      initialDate:
-                          currentDeck.examDate ??
-                          now.add(const Duration(days: 30)),
-                      firstDate: now,
-                      lastDate: now.add(const Duration(days: 3650)),
+                      initialDate: initialDate,
+                      firstDate: firstDate,
+                      lastDate: lastDate,
                     );
-                    if (picked != null) {
+                    if (picked != null && mounted) {
                       await ref
                           .read(decksDaoProvider)
                           .setDeckExamDate(
@@ -340,7 +348,7 @@ class _DeckCardsSection extends ConsumerWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
-    final selectedTagId = ref.watch(deckTagFilterProvider);
+    final selectedTagId = ref.watch(deckTagFilterProvider(deck.id));
     final selectedFlag = ref.watch(deckCardFlagFilterProvider);
     final displayedCards = ref.watch(filteredDeckCardsProvider(deck.id));
     final searchQuery = ref.watch(deckCardSearchQueryProvider);
@@ -440,7 +448,7 @@ class _DeckCardsSection extends ConsumerWidget {
                         label: Text(l10n?.filterAll ?? 'All'),
                         selected: selectedTagId == null,
                         onSelected: (_) => ref
-                            .read(deckTagFilterProvider.notifier)
+                            .read(deckTagFilterProvider(deck.id).notifier)
                             .selectTag(null),
                       ),
                     );
@@ -453,7 +461,7 @@ class _DeckCardsSection extends ConsumerWidget {
                       label: Text('#${tag.name}'),
                       selected: selectedTagId == tag.id,
                       onSelected: (selected) => ref
-                          .read(deckTagFilterProvider.notifier)
+                          .read(deckTagFilterProvider(deck.id).notifier)
                           .selectTag(selected ? tag.id : null),
                       onDeleted: () => _showDeleteTagDialog(context, ref, tag),
                       deleteIcon: const Icon(Icons.close, size: 16),
@@ -604,10 +612,13 @@ class _DeckCardsSection extends ConsumerWidget {
                       TextButton(
                         onPressed: () {
                           ref
-                              .read(deckTagFilterProvider.notifier)
+                              .read(deckTagFilterProvider(deck.id).notifier)
                               .selectTag(null);
                           ref
                               .read(deckCardSearchQueryProvider.notifier)
+                              .clear();
+                          ref
+                              .read(deckCardFlagFilterProvider.notifier)
                               .clear();
                           searchController.clear();
                         },
@@ -738,8 +749,8 @@ class _DeckCardsSection extends ConsumerWidget {
 
     if (confirmed == true && context.mounted) {
       try {
-        if (ref.read(deckTagFilterProvider) == tag.id) {
-          ref.read(deckTagFilterProvider.notifier).selectTag(null);
+        if (ref.read(deckTagFilterProvider(deck.id)) == tag.id) {
+          ref.read(deckTagFilterProvider(deck.id).notifier).selectTag(null);
         }
         await ref.read(tagsControllerProvider.notifier).deleteTag(tag.id);
         if (context.mounted) {

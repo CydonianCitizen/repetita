@@ -122,11 +122,18 @@ class DecksDao extends DatabaseAccessor<AppDatabase> with _$DecksDaoMixin {
     double? targetRetention,
   }) async {
     final hlc = (await attachedDatabase.nextHlc()).pack();
+    final normalizedExamDate = examDate != null
+        ? DateTime.utc(examDate.year, examDate.month, examDate.day)
+        : null;
+    final clampedRetention = targetRetention != null && targetRetention.isFinite
+        ? targetRetention.clamp(0.70, 0.97)
+        : null;
     return (update(decks)..where((t) => t.id.equals(deckId)))
         .write(
           DecksCompanion(
-            examDate: Value(examDate?.toUtc()),
-            targetRetention: Value(targetRetention),
+            examDate: Value(normalizedExamDate),
+            targetRetention: Value(clampedRetention),
+            updatedAt: Value(DateTime.now().toUtc()),
             updatedHlc: Value(hlc),
           ),
         )

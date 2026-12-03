@@ -11,7 +11,6 @@ import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../settings/data/haptic_service.dart';
 import '../../settings/presentation/controllers/app_settings_providers.dart';
-import '../../../core/database/database_provider.dart';
 import '../domain/models/custom_study_config.dart';
 import '../domain/study_gesture_config.dart';
 import 'controllers/study_gesture_controller.dart';
@@ -21,6 +20,7 @@ import 'controllers/tts_settings_controller.dart';
 import '../../media/data/services/tts_service.dart';
 import '../../media/data/services/audio_playback_service.dart';
 import '../../media/data/services/audio_service.dart';
+import '../../media/data/services/media_service.dart';
 import 'controllers/whiteboard_controller.dart';
 import 'widgets/whiteboard_canvas.dart';
 import 'widgets/flip_card_view.dart';
@@ -58,9 +58,46 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
   }
 
   void _initTimebox() {
+    if (!mounted) return;
     final minutes = ref.read(timeboxControllerProvider);
-    if (minutes > 0) {
+    if (minutes > 0 && _timeboxTimer == null && !_timeboxTriggered) {
       _timeboxTimer = Timer(Duration(minutes: minutes), _onTimeboxReached);
+    }
+    final provider = studySessionControllerProvider(
+      widget.deckId,
+      widget.customStudyConfig,
+    );
+    _syncAutoAdvance(
+      ref.read(provider).value,
+      ref.read(autoAdvanceControllerProvider),
+    );
+  }
+
+  void _syncAutoAdvance(StudySessionState? sessionState, int seconds) {
+    final currentCard = sessionState?.currentCard;
+    if (sessionState == null ||
+        sessionState.isCompleted ||
+        currentCard == null ||
+        sessionState.isAnswerRevealed ||
+        seconds <= 0) {
+      _autoAdvanceTimer?.cancel();
+      _autoAdvanceTimer = null;
+      _lastAutoCardId = null;
+      return;
+    }
+
+    if (_lastAutoCardId != currentCard.id) {
+      _lastAutoCardId = currentCard.id;
+      _autoAdvanceTimer?.cancel();
+      final provider = studySessionControllerProvider(
+        widget.deckId,
+        widget.customStudyConfig,
+      );
+      _autoAdvanceTimer = Timer(Duration(seconds: seconds), () {
+        if (mounted) {
+          ref.read(provider.notifier).revealAnswer();
+        }
+      });
     }
   }
 
@@ -121,17 +158,26 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
     super.dispose();
   }
 
+  int _audioPlayGeneration = 0;
+
   Future<void> _playSideAudio(String content) async {
+    final gen = ++_audioPlayGeneration;
     final sounds = AudioService.extractSoundTags(content);
     if (sounds.isNotEmpty) {
-      final mediaService = ref.read(mediaServiceProvider);
-      final file = await mediaService.getMediaFileAsync(sounds.first);
-      if (file.existsSync()) {
-        await ref.read(audioPlaybackServiceProvider).playFile(file);
-        return;
+      try {
+        final mediaService = ref.read(mediaServiceProvider);
+        final file = await mediaService.getMediaFileAsync(sounds.first);
+        if (!mounted || gen != _audioPlayGeneration) return;
+        if (file.existsSync()) {
+          await ref.read(audioPlaybackServiceProvider).playFile(file);
+          return;
+        }
+      } on ArgumentError {
+        // Ignore unsafe/traversal media references
       }
     }
 
+    if (!mounted || gen != _audioPlayGeneration) return;
     final ttsSettings = ref.read(ttsSettingsControllerProvider);
     if (ttsSettings.autoTtsEnabled) {
       await ref
@@ -154,6 +200,19 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
       widget.customStudyConfig,
     );
 
+    ref.listen<int>(timeboxControllerProvider, (previous, next) {
+      if (next > 0 && _timeboxTimer == null && !_timeboxTriggered) {
+        _timeboxTimer = Timer(Duration(minutes: next), _onTimeboxReached);
+      } else if (next <= 0) {
+        _timeboxTimer?.cancel();
+        _timeboxTimer = null;
+      }
+    });
+
+    ref.listen<int>(autoAdvanceControllerProvider, (previous, next) {
+      _syncAutoAdvance(ref.read(provider).value, next);
+    });
+
     ref.listen(provider, (previous, next) {
       final prevCardId = previous?.value?.currentCard?.id;
       final nextCardId = next.value?.currentCard?.id;
@@ -166,6 +225,8 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
         ref.read(ttsServiceProvider).stop();
       }
 
+      _syncAutoAdvance(next.value, ref.read(autoAdvanceControllerProvider));
+
       final autoPlay = ref.read(autoPlayAudioControllerProvider);
       if (autoPlay && next.value?.currentCard != null) {
         if (prevCardId != nextCardId) {
@@ -175,9 +236,9 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
         }
       }
 
-      final prevLeech = previous?.value?.lastLeechDetected ?? false;
-      final nextLeech = next.value?.lastLeechDetected ?? false;
-      if (nextLeech && !prevLeech) {
+      final prevLeechCount = previous?.value?.leechDetectionCount ?? 0;
+      final nextLeechCount = next.value?.leechDetectionCount ?? 0;
+      if (nextLeechCount > prevLeechCount) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -669,31 +730,32 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                         undoReview();
                       }
                     case StudyGestureAction.buryCard:
-                      controller.buryCurrentCard();
+                      final messenger = ScaffoldMessenger.of(context);
+                      unawaited(
+                        controller.buryCurrentCard().catchError((Object e) {
+                          if (mounted) {
+                            messenger.showSnackBar(
+                              SnackBar(content: Text('Failed to bury card: $e')),
+                            );
+                          }
+                        }),
+                      );
                     case StudyGestureAction.suspendCard:
-                      controller.suspendCurrentCard();
+                      final messenger = ScaffoldMessenger.of(context);
+                      unawaited(
+                        controller.suspendCurrentCard().catchError((Object e) {
+                          if (mounted) {
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text('Failed to suspend card: $e'),
+                              ),
+                            );
+                          }
+                        }),
+                      );
                     case StudyGestureAction.none:
                       break;
                   }
-                }
-
-                if (!sessionState.isAnswerRevealed) {
-                  final seconds = ref.watch(autoAdvanceControllerProvider);
-                  if (seconds > 0) {
-                    if (_lastAutoCardId != currentCard.id) {
-                      _lastAutoCardId = currentCard.id;
-                      _autoAdvanceTimer?.cancel();
-                      _autoAdvanceTimer = Timer(Duration(seconds: seconds), () {
-                        if (mounted) revealAnswer();
-                      });
-                    }
-                  } else {
-                    _autoAdvanceTimer?.cancel();
-                    _lastAutoCardId = null;
-                  }
-                } else {
-                  _autoAdvanceTimer?.cancel();
-                  _lastAutoCardId = null;
                 }
 
                 final isDesktop =
@@ -935,10 +997,8 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                                                 AppLocalizations.of(context),
                                                 onSelected: (newFlag) async {
                                                   if (newFlag == null) return;
-                                                  await ref
-                                                      .read(cardsDaoProvider)
-                                                      .setCardFlag(
-                                                        currentCard.id,
+                                                  await controller
+                                                      .setCurrentCardFlag(
                                                         newFlag,
                                                       );
                                                 },

@@ -12,9 +12,9 @@ import io.flutter.plugin.common.MethodChannel
 import kotlin.math.abs
 
 class MainActivity : FlutterActivity() {
-    private val displayChannelName = "com.example.repetita/display_mode"
-    private val hapticChannelName = "com.example.repetita/haptics"
-    private val widgetChannelName = "com.example.repetita/widget"
+    private val displayChannelName = "com.cydoniancitizen.repetita/display_mode"
+    private val hapticChannelName = "com.cydoniancitizen.repetita/haptics"
+    private val widgetChannelName = "com.cydoniancitizen.repetita/widget"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -22,34 +22,6 @@ class MainActivity : FlutterActivity() {
         // 1. Display Mode & Refresh Rate Channel
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, displayChannelName).setMethodCallHandler { call, result ->
             when (call.method) {
-                "getSupportedModes" -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        @Suppress("DEPRECATION")
-                        val display = windowManager.defaultDisplay
-                        val modes = display.supportedModes.map { mode ->
-                            mapOf(
-                                "id" to mode.modeId,
-                                "width" to mode.physicalWidth,
-                                "height" to mode.physicalHeight,
-                                "refreshRate" to mode.refreshRate.toDouble()
-                            )
-                        }
-                        result.success(modes)
-                    } else {
-                        result.success(emptyList<Map<String, Any>>())
-                    }
-                }
-                "setPreferredMode" -> {
-                    val modeId = call.argument<Int>("modeId") ?: 0
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        val params = window.attributes
-                        params.preferredDisplayModeId = modeId
-                        window.attributes = params
-                        result.success(true)
-                    } else {
-                        result.success(false)
-                    }
-                }
                 "setPreferredRefreshRate" -> {
                     val targetFps = call.argument<Double>("fps") ?: 0.0
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

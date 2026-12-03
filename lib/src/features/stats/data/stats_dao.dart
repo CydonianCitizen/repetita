@@ -94,6 +94,7 @@ class StatsDao extends DatabaseAccessor<AppDatabase> with _$StatsDaoMixin {
     int days = 7,
     required DateTime fromDate,
   }) async {
+    if (days <= 0) return const [];
     final fromUtc = fromDate.toUtc();
     final todayStart = DateTime.utc(fromUtc.year, fromUtc.month, fromUtc.day);
     final forecastEnd = todayStart.add(Duration(days: days));
@@ -112,8 +113,13 @@ class StatsDao extends DatabaseAccessor<AppDatabase> with _$StatsDaoMixin {
       countExpressions.add(cards.id.count(filter: dayCondition));
     }
 
+    final activeFilter =
+        cards.isSuspended.equals(false) &
+        (cards.buriedUntil.isNull() |
+            cards.buriedUntil.isSmallerOrEqualValue(fromUtc));
     final overallCondition =
-        cards.state.equals(0) | cards.due.isSmallerThanValue(forecastEnd);
+        activeFilter &
+        (cards.state.equals(0) | cards.due.isSmallerThanValue(forecastEnd));
     final query = selectOnly(cards)
       ..addColumns(countExpressions)
       ..where(
@@ -137,15 +143,11 @@ class StatsDao extends DatabaseAccessor<AppDatabase> with _$StatsDaoMixin {
     required DateTime toDate,
   }) async {
     final toUtc = toDate.toUtc();
-    final endOfDay = DateTime.utc(
+    final nextDayStart = DateTime.utc(
       toUtc.year,
       toUtc.month,
       toUtc.day,
-      23,
-      59,
-      59,
-      999,
-    );
+    ).add(const Duration(days: 1));
     final startDay = DateTime.utc(
       toUtc.year,
       toUtc.month,
@@ -158,12 +160,12 @@ class StatsDao extends DatabaseAccessor<AppDatabase> with _$StatsDaoMixin {
       query.where(
         cards.deckId.equals(deckId) &
             reviewLogs.reviewedAt.isBiggerOrEqualValue(startDay) &
-            reviewLogs.reviewedAt.isSmallerOrEqualValue(endOfDay),
+            reviewLogs.reviewedAt.isSmallerThanValue(nextDayStart),
       );
     } else {
       query.where(
         reviewLogs.reviewedAt.isBiggerOrEqualValue(startDay) &
-            reviewLogs.reviewedAt.isSmallerOrEqualValue(endOfDay),
+            reviewLogs.reviewedAt.isSmallerThanValue(nextDayStart),
       );
     }
     query.addColumns([reviewLogs.reviewedAt]);
@@ -182,19 +184,17 @@ class StatsDao extends DatabaseAccessor<AppDatabase> with _$StatsDaoMixin {
   }
 
   Future<int> getCurrentStreak({int? deckId, required DateTime today}) async {
-    final todayUtc = DateTime.utc(today.year, today.month, today.day);
-    // Streak cannot exceed 366 days; limit lookback to avoid full-table scan.
-    final lookbackStart = todayUtc.subtract(const Duration(days: 366));
+    final todayAsUtc = today.toUtc();
+    final todayKey = DateTime.utc(
+      todayAsUtc.year,
+      todayAsUtc.month,
+      todayAsUtc.day,
+    );
 
     final query = selectOnly(reviewLogs);
     if (deckId != null) {
       query.join([innerJoin(cards, cards.id.equalsExp(reviewLogs.cardId))]);
-      query.where(
-        cards.deckId.equals(deckId) &
-            reviewLogs.reviewedAt.isBiggerOrEqualValue(lookbackStart),
-      );
-    } else {
-      query.where(reviewLogs.reviewedAt.isBiggerOrEqualValue(lookbackStart));
+      query.where(cards.deckId.equals(deckId));
     }
     query.addColumns([reviewLogs.reviewedAt]);
 
@@ -208,7 +208,7 @@ class StatsDao extends DatabaseAccessor<AppDatabase> with _$StatsDaoMixin {
       }
     }
 
-    return calculateStreak(uniqueDays, today);
+    return calculateStreak(uniqueDays, todayKey);
   }
 
   Future<int> getLeechCardsCount({int? deckId, int threshold = 8}) async {
@@ -226,21 +226,24 @@ class StatsDao extends DatabaseAccessor<AppDatabase> with _$StatsDaoMixin {
   }
 
   Future<TrueRetentionData> getTrueRetention({int? deckId}) async {
+    final isReviewState = reviewLogs.state.equals(2);
     final youngPassedExp = reviewLogs.id.count(
       filter:
-          reviewLogs.lastElapsedDays.isSmallerThanValue(21) &
+          isReviewState &
+          reviewLogs.elapsedDays.isSmallerThanValue(21) &
           reviewLogs.rating.isBiggerOrEqualValue(2),
     );
     final youngTotalExp = reviewLogs.id.count(
-      filter: reviewLogs.lastElapsedDays.isSmallerThanValue(21),
+      filter: isReviewState & reviewLogs.elapsedDays.isSmallerThanValue(21),
     );
     final maturePassedExp = reviewLogs.id.count(
       filter:
-          reviewLogs.lastElapsedDays.isBiggerOrEqualValue(21) &
+          isReviewState &
+          reviewLogs.elapsedDays.isBiggerOrEqualValue(21) &
           reviewLogs.rating.isBiggerOrEqualValue(2),
     );
     final matureTotalExp = reviewLogs.id.count(
-      filter: reviewLogs.lastElapsedDays.isBiggerOrEqualValue(21),
+      filter: isReviewState & reviewLogs.elapsedDays.isBiggerOrEqualValue(21),
     );
 
     final query = selectOnly(reviewLogs)
@@ -277,12 +280,15 @@ class StatsDao extends DatabaseAccessor<AppDatabase> with _$StatsDaoMixin {
   Future<IntervalDistributionData> getIntervalDistribution({
     int? deckId,
   }) async {
-    final query = select(cards)..where((c) => c.state.equals(2));
-    if (deckId != null) {
-      query.where((c) => c.deckId.equals(deckId));
-    }
-    final reviewCards = await query.get();
-    if (reviewCards.isEmpty) {
+    final query = selectOnly(cards)
+      ..addColumns([cards.due, cards.lastReview])
+      ..where(
+        deckId != null
+            ? cards.state.equals(2) & cards.deckId.equals(deckId)
+            : cards.state.equals(2),
+      );
+    final reviewRows = await query.get();
+    if (reviewRows.isEmpty) {
       return const IntervalDistributionData(
         buckets: [
           IntervalBucket(label: '1-7 d', count: 0, percentage: 0),
@@ -303,10 +309,12 @@ class StatsDao extends DatabaseAccessor<AppDatabase> with _$StatsDaoMixin {
     int b5 = 0; // 365+d
     int totalIntervalDays = 0;
 
-    for (final card in reviewCards) {
+    for (final row in reviewRows) {
+      final due = row.read(cards.due);
+      final lastReview = row.read(cards.lastReview);
       int intervalDays = 1;
-      if (card.lastReview != null) {
-        intervalDays = card.due.difference(card.lastReview!).inDays;
+      if (due != null && lastReview != null) {
+        intervalDays = due.difference(lastReview).inDays;
         if (intervalDays < 1) intervalDays = 1;
       }
       totalIntervalDays += intervalDays;
@@ -324,7 +332,7 @@ class StatsDao extends DatabaseAccessor<AppDatabase> with _$StatsDaoMixin {
       }
     }
 
-    final total = reviewCards.length;
+    final total = reviewRows.length;
     final avg = total > 0 ? (totalIntervalDays / total) : 0.0;
 
     return IntervalDistributionData(

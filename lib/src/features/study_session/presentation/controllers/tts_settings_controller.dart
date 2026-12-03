@@ -21,11 +21,12 @@ class TtsSettingsState {
     bool? autoTtsEnabled,
     double? speechRate,
     String? language,
+    bool clearLanguage = false,
   }) {
     return TtsSettingsState(
       autoTtsEnabled: autoTtsEnabled ?? this.autoTtsEnabled,
       speechRate: speechRate ?? this.speechRate,
-      language: language ?? this.language,
+      language: clearLanguage ? null : (language ?? this.language),
     );
   }
 }
@@ -73,7 +74,13 @@ class TtsSettingsController extends _$TtsSettingsController {
   }
 
   Future<void> setLanguage(String? language) async {
-    state = state.copyWith(language: language);
-    await saveDbSetting(ref, _keyLang, language ?? '');
+    final normalized = (language != null && language.isNotEmpty)
+        ? language
+        : null;
+    state = state.copyWith(
+      language: normalized,
+      clearLanguage: normalized == null,
+    );
+    await saveDbSetting(ref, _keyLang, normalized ?? '');
   }
 }

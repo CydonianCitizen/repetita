@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
@@ -19,7 +23,13 @@ class FlutterTtsEngine implements TtsEngine {
 
   @override
   Future<void> speak(String text) async {
-    await _tts.speak(text);
+    try {
+      await _tts.speak(text);
+    } on PlatformException catch (e) {
+      debugPrint('TTS speak failed: $e');
+    } on MissingPluginException {
+      // Ignored on platforms/tests without native TTS plugin
+    }
   }
 
   @override
@@ -31,12 +41,24 @@ class FlutterTtsEngine implements TtsEngine {
 
   @override
   Future<void> setLanguage(String language) async {
-    await _tts.setLanguage(language);
+    try {
+      await _tts.setLanguage(language);
+    } on PlatformException catch (e) {
+      debugPrint('TTS setLanguage failed: $e');
+    } on MissingPluginException {
+      // Ignored on platforms/tests without native TTS plugin
+    }
   }
 
   @override
   Future<void> setSpeechRate(double rate) async {
-    await _tts.setSpeechRate(rate);
+    try {
+      await _tts.setSpeechRate(rate);
+    } on PlatformException catch (e) {
+      debugPrint('TTS setSpeechRate failed: $e');
+    } on MissingPluginException {
+      // Ignored on platforms/tests without native TTS plugin
+    }
   }
 }
 
@@ -48,6 +70,14 @@ class TtsService {
 
   final TtsEngine _engine;
 
+  static final RegExp _markdownImageRegex = RegExp(r'!\[[^\]]*\]\([^)]*\)');
+  static final RegExp _markdownLinkRegex = RegExp(r'\[([^\]]*)\]\([^)]*\)');
+  static final RegExp _htmlTagRegex = RegExp(r'<[^>]*>');
+  static final RegExp _clozeRegex = RegExp(
+    r'\{\{c\d+::([^:}][^}]*?)(?:::[^}]*)?\}\}',
+  );
+  static final RegExp _whitespaceRegex = RegExp(r'\s+');
+
   /// Cleans raw flashcard text for speech synthesis:
   /// removes [sound:...] tags, Markdown images/links, HTML tags,
   /// converts Clozes to visible text, and strips LaTeX math delimiters.
@@ -58,22 +88,16 @@ class TtsService {
     var text = AudioService.stripSoundTags(rawText);
 
     // 2. Remove markdown images: ![alt](url)
-    text = text.replaceAll(RegExp(r'!\[.*?\]\(.*?\)'), '');
+    text = text.replaceAll(_markdownImageRegex, '');
 
     // 3. Convert markdown links [text](url) -> text
-    text = text.replaceAllMapped(
-      RegExp(r'\[(.*?)\]\(.*?\)'),
-      (m) => m.group(1) ?? '',
-    );
+    text = text.replaceAllMapped(_markdownLinkRegex, (m) => m.group(1) ?? '');
 
     // 4. Remove HTML tags
-    text = text.replaceAll(RegExp(r'<[^>]*>'), ' ');
+    text = text.replaceAll(_htmlTagRegex, ' ');
 
     // 5. Convert Cloze syntax: {{c1::answer::hint}} -> answer
-    text = text.replaceAllMapped(
-      RegExp(r'\{\{c\d+::(.*?)(?:::.*?)?\}\}'),
-      (m) => m.group(1) ?? '',
-    );
+    text = text.replaceAllMapped(_clozeRegex, (m) => m.group(1) ?? '');
 
     // 6. Clean LaTeX math delimiters ($$, $, \[, \], \(, \))
     text = text.replaceAll(r'$$', ' ');
@@ -84,7 +108,7 @@ class TtsService {
     text = text.replaceAll(r'\)', ' ');
 
     // 7. Collapse extra whitespace
-    text = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    text = text.replaceAll(_whitespaceRegex, ' ').trim();
 
     return text;
   }
@@ -116,7 +140,7 @@ class TtsService {
   }
 
   void dispose() {
-    _engine.stop();
+    unawaited(_engine.stop());
   }
 }
 

@@ -9,17 +9,6 @@ class ReviewHistoryItem {
 
   /// Elapsed days since the previous review (0 for initial review).
   final double elapsedDays;
-
-  Map<String, dynamic> toJson() => {
-    'rating': rating,
-    'elapsedDays': elapsedDays,
-  };
-
-  factory ReviewHistoryItem.fromJson(Map<String, dynamic> json) =>
-      ReviewHistoryItem(
-        rating: json['rating'] as int,
-        elapsedDays: (json['elapsedDays'] as num).toDouble(),
-      );
 }
 
 @immutable
@@ -28,19 +17,6 @@ class CardReviewHistory {
 
   final int cardId;
   final List<ReviewHistoryItem> reviews;
-
-  Map<String, dynamic> toJson() => {
-    'cardId': cardId,
-    'reviews': reviews.map((r) => r.toJson()).toList(),
-  };
-
-  factory CardReviewHistory.fromJson(Map<String, dynamic> json) =>
-      CardReviewHistory(
-        cardId: json['cardId'] as int,
-        reviews: (json['reviews'] as List<dynamic>)
-            .map((e) => ReviewHistoryItem.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
 }
 
 @immutable
@@ -78,26 +54,4 @@ class OptimizationResult {
   final double improvementPercentage;
   final int sampleCount;
   final int iterationCount;
-
-  Map<String, dynamic> toJson() => {
-    'weights': weights,
-    'initialLoss': initialLoss,
-    'finalLoss': finalLoss,
-    'improvementPercentage': improvementPercentage,
-    'sampleCount': sampleCount,
-    'iterationCount': iterationCount,
-  };
-
-  factory OptimizationResult.fromJson(Map<String, dynamic> json) =>
-      OptimizationResult(
-        weights: (json['weights'] as List<dynamic>)
-            .map((e) => (e as num).toDouble())
-            .toList(),
-        initialLoss: (json['initialLoss'] as num).toDouble(),
-        finalLoss: (json['finalLoss'] as num).toDouble(),
-        improvementPercentage: (json['improvementPercentage'] as num)
-            .toDouble(),
-        sampleCount: json['sampleCount'] as int,
-        iterationCount: json['iterationCount'] as int,
-      );
 }

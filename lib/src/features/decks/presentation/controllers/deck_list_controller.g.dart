@@ -34,7 +34,7 @@ final class DeckListControllerProvider
 }
 
 String _$deckListControllerHash() =>
-    r'62fd04f213a9ad72033867d1cc63498865373eaf';
+    r'6a82e0219f02cab0bec2417ba586464be2d91c7f';
 
 abstract class _$DeckListController
     extends $StreamNotifier<List<DeckWithCounts>> {

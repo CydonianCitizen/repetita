@@ -56,9 +56,13 @@ class DbSettingNotifier<T> extends Notifier<T> {
   final String Function(T value) encode;
   final FutureOr<void> Function(T value)? onChanged;
 
+  bool _hasLocalMutation = false;
+
   @override
   T build() {
+    _hasLocalMutation = false;
     loadDbSetting(ref, key, decode, (v) {
+      if (_hasLocalMutation) return;
       state = v;
       onChanged?.call(v);
     });
@@ -66,6 +70,7 @@ class DbSettingNotifier<T> extends Notifier<T> {
   }
 
   Future<void> setValue(T value) async {
+    _hasLocalMutation = true;
     state = value;
     await onChanged?.call(value);
     await saveDbSetting(ref, key, encode(value));

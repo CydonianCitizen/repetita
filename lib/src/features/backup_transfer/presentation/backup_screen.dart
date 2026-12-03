@@ -31,13 +31,15 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       _showResultDialog(
         title: l10n?.fullBackupJson ?? 'Full Backup JSON',
         content: jsonString,
+        fileExtension: 'json',
         successMessage:
             l10n?.backupExportedSuccess ?? 'Backup exported successfully!',
       );
     } catch (e) {
+      debugPrint('Export JSON failed: $e');
       if (mounted) {
         final l10n = AppLocalizations.of(context);
-        _showErrorSnackBar('${l10n?.exportFailed ?? "Export failed"}: $e');
+        _showErrorSnackBar(l10n?.exportFailed ?? 'Export failed');
       }
     }
   }
@@ -95,9 +97,11 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           );
         }
       } catch (e) {
+        debugPrint('Restore JSON failed: $e');
         if (mounted) {
           final l10n = AppLocalizations.of(context);
-          _showErrorSnackBar('${l10n?.restoreFailed ?? "Restore failed"}: $e');
+          final detail = e is FormatException ? ': ${e.message}' : '';
+          _showErrorSnackBar('${l10n?.restoreFailed ?? "Restore failed"}$detail');
         }
       }
     }
@@ -145,8 +149,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         );
       }
     } catch (e) {
+      debugPrint('Restore auto-backup failed: $e');
       if (mounted) {
-        _showErrorSnackBar('${l10n?.restoreFailed ?? "Restore failed"}: $e');
+        _showErrorSnackBar(l10n?.restoreFailed ?? 'Restore failed');
       }
     }
   }
@@ -162,13 +167,15 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       _showResultDialog(
         title: l10n?.exportedCsvTitle ?? 'Exported CSV',
         content: csvString,
+        fileExtension: 'csv',
         successMessage:
             l10n?.csvExportedSuccess ?? 'CSV exported successfully!',
       );
     } catch (e) {
+      debugPrint('Export JSON failed: $e');
       if (mounted) {
         final l10n = AppLocalizations.of(context);
-        _showErrorSnackBar('${l10n?.exportFailed ?? "Export failed"}: $e');
+        _showErrorSnackBar(l10n?.exportFailed ?? 'Export failed');
       }
     }
   }
@@ -210,9 +217,11 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           );
         }
       } catch (e) {
+        debugPrint('Import CSV failed: $e');
         if (mounted) {
           final errL10n = AppLocalizations.of(context);
-          _showErrorSnackBar('${errL10n?.importFailed ?? "Import failed"}: $e');
+          final detail = e is FormatException ? ': ${e.message}' : '';
+          _showErrorSnackBar('${errL10n?.importFailed ?? "Import failed"}$detail');
         }
       }
     }
@@ -225,12 +234,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
     int? targetDeckId;
     if (decks.isNotEmpty) {
-      final choice = await showDialog<int?>(
+      final choice = await showDialog<({int? targetDeckId})>(
         context: context,
         builder: (ctx) => _AnkiDestinationDialog(decks: decks),
       );
-      if (choice == -1) return; // user canceled
-      targetDeckId = choice;
+      if (choice == null) return; // user canceled or dismissed barrier
+      targetDeckId = choice.targetDeckId;
     }
 
     try {
@@ -258,8 +267,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         );
       }
     } catch (e) {
+      debugPrint('Import Anki failed: $e');
       if (mounted) {
-        _showErrorSnackBar('${l10n?.importFailed ?? "Import failed"}: $e');
+        final detail = e is FormatException ? ': ${e.message}' : '';
+        _showErrorSnackBar('${l10n?.importFailed ?? "Import failed"}$detail');
       }
     }
   }
@@ -270,16 +281,19 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           .read(backupControllerProvider.notifier)
           .exportAnkiToFile();
       if (savedPath != null && mounted) {
+        final fileName = savedPath.split(RegExp(r'[/\\]')).last;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Exported to $savedPath'),
+            content: Text('Exported $fileName'),
             duration: const Duration(seconds: 4),
           ),
         );
       }
     } catch (e) {
+      debugPrint('Export Anki failed: $e');
       if (mounted) {
-        _showErrorSnackBar('Export failed: $e');
+        final l10n = AppLocalizations.of(context);
+        _showErrorSnackBar(l10n?.exportFailed ?? 'Export failed');
       }
     }
   }
@@ -287,12 +301,16 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   void _showResultDialog({
     required String title,
     required String content,
+    required String fileExtension,
     required String successMessage,
   }) {
     showDialog<void>(
       context: context,
-      builder: (context) =>
-          _DisplayResultDialog(title: title, content: content),
+      builder: (context) => _DisplayResultDialog(
+        title: title,
+        content: content,
+        fileExtension: fileExtension,
+      ),
     );
 
     ScaffoldMessenger.of(context)
@@ -380,7 +398,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                       icon: const Icon(Icons.file_download_outlined),
                       label: Text(l10n?.importAnki ?? 'Import Anki (.apkg)'),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(height: 8),
                     OutlinedButton.icon(
                       key: const Key('export_all_anki_button'),
                       onPressed: isLoading ? null : _handleExportAllAnki,
@@ -599,13 +617,13 @@ class _AnkiDestinationDialogState extends State<_AnkiDestinationDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(-1),
+          onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n?.cancel ?? 'Cancel'),
         ),
         FilledButton(
-          onPressed: () =>
-              Navigator.of(context)
-                  .pop(_importIntoExisting ? _selectedDeckId : null),
+          onPressed: () => Navigator.of(context).pop((
+            targetDeckId: _importIntoExisting ? _selectedDeckId : null,
+          )),
           child: Text(l10n?.ok ?? 'OK'),
         ),
       ],
@@ -613,24 +631,26 @@ class _AnkiDestinationDialogState extends State<_AnkiDestinationDialog> {
   }
 }
 
-Future<void> _pickTextFileIntoController({
+Future<({String name, String content})?> _pickTextFile({
   required BuildContext context,
   required WidgetRef ref,
   required List<String> allowedExtensions,
-  required TextEditingController controller,
 }) async {
   try {
     final picked = await ref
         .read(filePickerServiceProvider)
         .pickFile(allowedExtensions: allowedExtensions);
-    if (picked != null && context.mounted) {
-      controller.text = await picked.readAsString();
-    }
+    if (picked == null) return null;
+    final content = await picked.readAsString();
+    return (name: picked.name, content: content);
   } catch (e) {
+    debugPrint('Error reading picked file: $e');
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Error reading file: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not read the selected file.')),
+      );
     }
+    return null;
   }
 }
 
@@ -644,6 +664,8 @@ class _JsonRestoreDialog extends ConsumerStatefulWidget {
 class _JsonRestoreDialogState extends ConsumerState<_JsonRestoreDialog> {
   late final TextEditingController _controller;
   bool _replaceExisting = false;
+  String? _pickedFileName;
+  String? _pickedFileContent;
 
   @override
   void initState() {
@@ -657,12 +679,19 @@ class _JsonRestoreDialogState extends ConsumerState<_JsonRestoreDialog> {
     super.dispose();
   }
 
-  Future<void> _handlePickFile() => _pickTextFileIntoController(
-    context: context,
-    ref: ref,
-    allowedExtensions: const ['json'],
-    controller: _controller,
-  );
+  Future<void> _handlePickFile() async {
+    final picked = await _pickTextFile(
+      context: context,
+      ref: ref,
+      allowedExtensions: const ['json'],
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _pickedFileName = picked.name;
+        _pickedFileContent = picked.content;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -728,11 +757,33 @@ class _JsonRestoreDialogState extends ConsumerState<_JsonRestoreDialog> {
                 ),
               ],
             ),
+            if (_pickedFileName != null && _pickedFileContent != null) ...[
+              const SizedBox(height: 4),
+              InputChip(
+                avatar: const Icon(Icons.description_outlined, size: 16),
+                label: Text(
+                  '$_pickedFileName (${(_pickedFileContent!.length / 1024).toStringAsFixed(1)} KB)',
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onDeleted: () => setState(() {
+                  _pickedFileName = null;
+                  _pickedFileContent = null;
+                }),
+              ),
+            ],
             const SizedBox(height: 4),
             TextField(
               key: const Key('json_input_field'),
               controller: _controller,
               maxLines: 8,
+              onChanged: (_) {
+                if (_pickedFileContent != null) {
+                  setState(() {
+                    _pickedFileName = null;
+                    _pickedFileContent = null;
+                  });
+                }
+              },
               decoration: InputDecoration(
                 hintText:
                     l10n?.pasteBackupJsonHint ?? 'Paste backup JSON here...',
@@ -749,8 +800,10 @@ class _JsonRestoreDialogState extends ConsumerState<_JsonRestoreDialog> {
         ),
         FilledButton(
           key: const Key('confirm_restore_button'),
-          onPressed: () => Navigator.of(context)
-              .pop((json: _controller.text, replaceExisting: _replaceExisting)),
+          onPressed: () => Navigator.of(context).pop((
+            json: _pickedFileContent ?? _controller.text,
+            replaceExisting: _replaceExisting,
+          )),
           child: Text(l10n?.restore ?? 'Restore'),
         ),
       ],
@@ -770,6 +823,8 @@ class _CsvImportDialog extends ConsumerStatefulWidget {
 class _CsvImportDialogState extends ConsumerState<_CsvImportDialog> {
   late int _selectedDeckId;
   late final TextEditingController _controller;
+  String? _pickedFileName;
+  String? _pickedFileContent;
 
   @override
   void initState() {
@@ -784,12 +839,19 @@ class _CsvImportDialogState extends ConsumerState<_CsvImportDialog> {
     super.dispose();
   }
 
-  Future<void> _handlePickFile() => _pickTextFileIntoController(
-    context: context,
-    ref: ref,
-    allowedExtensions: const ['csv'],
-    controller: _controller,
-  );
+  Future<void> _handlePickFile() async {
+    final picked = await _pickTextFile(
+      context: context,
+      ref: ref,
+      allowedExtensions: const ['csv'],
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _pickedFileName = picked.name;
+        _pickedFileContent = picked.content;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -839,11 +901,33 @@ class _CsvImportDialogState extends ConsumerState<_CsvImportDialog> {
                 ),
               ],
             ),
+            if (_pickedFileName != null && _pickedFileContent != null) ...[
+              const SizedBox(height: 4),
+              InputChip(
+                avatar: const Icon(Icons.description_outlined, size: 16),
+                label: Text(
+                  '$_pickedFileName (${(_pickedFileContent!.length / 1024).toStringAsFixed(1)} KB)',
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onDeleted: () => setState(() {
+                  _pickedFileName = null;
+                  _pickedFileContent = null;
+                }),
+              ),
+            ],
             const SizedBox(height: 4),
             TextField(
               key: const Key('csv_input_field'),
               controller: _controller,
               maxLines: 8,
+              onChanged: (_) {
+                if (_pickedFileContent != null) {
+                  setState(() {
+                    _pickedFileName = null;
+                    _pickedFileContent = null;
+                  });
+                }
+              },
               decoration: const InputDecoration(
                 hintText: 'Front,Back\nWhat is DNA?,Genetic material',
                 border: OutlineInputBorder(),
@@ -859,9 +943,10 @@ class _CsvImportDialogState extends ConsumerState<_CsvImportDialog> {
         ),
         FilledButton(
           key: const Key('confirm_import_csv_button'),
-          onPressed: () =>
-              Navigator.of(context)
-                  .pop((deckId: _selectedDeckId, csv: _controller.text)),
+          onPressed: () => Navigator.of(context).pop((
+            deckId: _selectedDeckId,
+            csv: _pickedFileContent ?? _controller.text,
+          )),
           child: Text(l10n?.import ?? 'Import'),
         ),
       ],
@@ -870,10 +955,15 @@ class _CsvImportDialogState extends ConsumerState<_CsvImportDialog> {
 }
 
 class _DisplayResultDialog extends ConsumerWidget {
-  const _DisplayResultDialog({required this.title, required this.content});
+  const _DisplayResultDialog({
+    required this.title,
+    required this.content,
+    required this.fileExtension,
+  });
 
   final String title;
   final String content;
+  final String fileExtension;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -905,8 +995,7 @@ class _DisplayResultDialog extends ConsumerWidget {
           icon: const Icon(Icons.save_alt),
           label: Text(l10n?.saveToFile ?? 'Save to File'),
           onPressed: () async {
-            final isJson = title.toLowerCase().contains('json');
-            final ext = isJson ? 'json' : 'csv';
+            final ext = fileExtension;
             final picker = ref.read(filePickerServiceProvider);
             final dateStr = DateTime.now().toIso8601String().split('T').first;
             final path = await picker.saveFile(

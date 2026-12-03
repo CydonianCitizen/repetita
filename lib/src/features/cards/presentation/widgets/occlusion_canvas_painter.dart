@@ -78,8 +78,12 @@ class OcclusionCanvasPainter extends CustomPainter {
       canvas.drawRRect(rrect, fillPaint);
       canvas.drawRRect(rrect, borderPaint);
 
-      // Draw label if available and box is large enough
-      if (box.label != null && box.label!.isNotEmpty && rect.height >= 18) {
+      // Draw label only in editor mode (never spoil the answer on unrevealed review masks)
+      if (activeReviewBoxId == null &&
+          box.label != null &&
+          box.label!.isNotEmpty &&
+          rect.height >= 18 &&
+          rect.width > 12) {
         final textSpan = TextSpan(
           text: box.label,
           style: const TextStyle(

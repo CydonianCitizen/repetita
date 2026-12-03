@@ -34,7 +34,7 @@ final class VacationModeControllerProvider
 }
 
 String _$vacationModeControllerHash() =>
-    r'68e43d246dc5d152eef42cff0a5bb4c36a315ecb';
+    r'540c292bc903307f4a7d3f3d9132dd47b9712afa';
 
 abstract class _$VacationModeController extends $AsyncNotifier<bool> {
   FutureOr<bool> build();

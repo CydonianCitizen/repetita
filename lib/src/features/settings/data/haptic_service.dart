@@ -13,21 +13,24 @@ class HapticService {
   const HapticService();
 
   static const MethodChannel _channel = MethodChannel(
-    'com.example.repetita/haptics',
+    'com.cydoniancitizen.repetita/haptics',
   );
 
   Future<void> _vibrate(
     String nativeType,
     Future<void> Function() flutterFallback,
   ) async {
-    await flutterFallback();
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       try {
-        await _channel.invokeMethod<bool>('vibrate', {'type': nativeType});
+        final handled = await _channel.invokeMethod<bool>('vibrate', {
+          'type': nativeType,
+        });
+        if (handled == true) return;
       } catch (_) {
-        // Ignored when running in widget test environment
+        // Fall through to Flutter HapticFeedback when native channel is unavailable
       }
     }
+    await flutterFallback();
   }
 
   Future<void> triggerRatingFeedback(

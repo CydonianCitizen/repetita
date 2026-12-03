@@ -8,18 +8,10 @@ import '../../data/update_service.dart';
 import '../controllers/app_version_controller.dart';
 import '../controllers/update_controller.dart';
 
-class UpdateCheckDialog extends ConsumerWidget {
+class UpdateCheckDialog extends ConsumerStatefulWidget {
   const UpdateCheckDialog({super.key});
 
   static Future<void> show(BuildContext context, WidgetRef ref) {
-    ref
-        .read(appVersionProvider.future)
-        .then(
-          (version) => ref
-              .read(updateCheckControllerProvider.notifier)
-              .checkForUpdates(currentVersion: version),
-        );
-
     return showDialog<void>(
       context: context,
       builder: (context) => const UpdateCheckDialog(),
@@ -27,7 +19,30 @@ class UpdateCheckDialog extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<UpdateCheckDialog> createState() => _UpdateCheckDialogState();
+}
+
+class _UpdateCheckDialogState extends ConsumerState<UpdateCheckDialog> {
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.microtask(_triggerCheck);
+  }
+
+  Future<void> _triggerCheck() async {
+    try {
+      final version = await ref.read(appVersionProvider.future);
+      if (!mounted) return;
+      await ref
+          .read(updateCheckControllerProvider.notifier)
+          .checkForUpdates(currentVersion: version);
+    } catch (_) {
+      // Errors are surfaced via updateCheckControllerProvider or fallback Close action
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final updateState = ref.watch(updateCheckControllerProvider);
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
@@ -74,9 +89,24 @@ class UpdateCheckDialog extends ConsumerWidget {
         if (info == null) {
           return AlertDialog(
             title: Text(l10n?.checkForUpdates ?? 'Check for Updates'),
-            content: Text(
-              l10n?.checkingForUpdates ?? 'Checking GitHub releases...',
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 16),
+                const CircularProgressIndicator(),
+                const SizedBox(height: 24),
+                Text(
+                  l10n?.checkingForUpdates ?? 'Checking GitHub releases...',
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(l10n?.close ?? 'Close'),
+              ),
+            ],
           );
         }
 

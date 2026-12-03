@@ -9,7 +9,7 @@ import 'package:repetita/src/core/services/home_widget_service.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const channel = MethodChannel('com.example.repetita/widget');
+  const channel = MethodChannel('com.cydoniancitizen.repetita/widget');
   final List<MethodCall> methodCalls = [];
 
   setUp(() {

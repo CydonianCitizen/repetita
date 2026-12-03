@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:developer' as developer;
 
 import 'package:drift/drift.dart';
 
@@ -39,6 +40,7 @@ class FileBasedSyncService {
 
   static const _lastPushedHlcKey = 'sync_last_pushed_hlc';
   static const _lastPushedRevlogIdKey = 'sync_last_pushed_revlog_id';
+  static const _lastCompactedBytesKey = 'sync_last_compacted_bytes';
 
   /// Executes a full synchronization cycle:
   /// 1. Ensures local mailbox exists / compacts or pushes local delta events.
@@ -50,25 +52,42 @@ class FileBasedSyncService {
 
       int peersCount = 0;
       int totalEventsPulled = 0;
+      final pulledPeerRevlogGlobalIds = <String>{};
 
       // 2. Ingest peer mailboxes
       final peerIds = await storage.listPeerNodeIds();
       for (final peerId in peerIds) {
         if (peerId == localDeviceId) continue;
 
-        final pulled = await _ingestPeer(peerId);
+        final pulled = await _ingestPeer(
+          peerId,
+          pulledRevlogGlobalIds: pulledPeerRevlogGlobalIds,
+        );
         totalEventsPulled += pulled;
         peersCount++;
       }
 
-      // Advance revlog watermark past any peer reviewLogs just merged so they are not re-emitted
-      if (totalEventsPulled > 0) {
-        final maxRevlogId = await _getMaxReviewLogId();
+      // Advance revlog watermark ONLY past contiguous peer-inserted reviewLogs so
+      // concurrent local reviews created during peer ingestion are never skipped.
+      if (pulledPeerRevlogGlobalIds.isNotEmpty) {
         final lastRevlogId =
             int.tryParse(await db.getSetting(_lastPushedRevlogIdKey) ?? '0') ??
             0;
-        if (maxRevlogId > lastRevlogId) {
-          await db.setSetting(_lastPushedRevlogIdKey, maxRevlogId.toString());
+        final candidates =
+            await (db.select(db.reviewLogs)
+                  ..where((t) => t.id.isBiggerThanValue(lastRevlogId))
+                  ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+                .get();
+        var newWatermark = lastRevlogId;
+        for (final row in candidates) {
+          if (pulledPeerRevlogGlobalIds.contains(row.globalId)) {
+            newWatermark = row.id;
+          } else {
+            break;
+          }
+        }
+        if (newWatermark > lastRevlogId) {
+          await db.setSetting(_lastPushedRevlogIdKey, newWatermark.toString());
         }
       }
 
@@ -92,7 +111,10 @@ class FileBasedSyncService {
     }
   }
 
-  Future<int> _ingestPeer(String peerId) async {
+  Future<int> _ingestPeer(
+    String peerId, {
+    required Set<String> pulledRevlogGlobalIds,
+  }) async {
     final cursor = await (db.select(
       db.syncPeerCursors,
     )..where((t) => t.peerId.equals(peerId))).getSingleOrNull();
@@ -109,51 +131,69 @@ class FileBasedSyncService {
       }
     }
 
-    final readResult = await storage.readPeerEvents(
-      peerId,
-      fromByteOffset: fromOffset,
-    );
-
-    if (readResult.lines.isEmpty) return 0;
-
     int newGen = cursor?.gen ?? 0;
-    final eventsToApply = <SyncEvent>[];
+    int totalApplied = 0;
 
-    for (int i = 0; i < readResult.lines.length; i++) {
-      final line = readResult.lines[i];
-      try {
-        final json = jsonDecode(line) as Map<String, dynamic>;
-        final event = SyncEvent.fromJson(json);
+    // Loop in bounded chunks until caught up with fileSize
+    while (fromOffset < fileSize) {
+      final readResult = await storage.readPeerEvents(
+        peerId,
+        fromByteOffset: fromOffset,
+      );
 
-        if (event is EpochHeaderSyncEvent) {
-          newGen = event.gen;
-          // If remote gen changed, we accept the full snapshot from the epoch
-          eventsToApply.add(event);
-        } else {
-          eventsToApply.add(event);
-        }
-      } catch (_) {
-        // Skip malformed individual event line
+      if (readResult.lines.isEmpty || readResult.newByteOffset <= fromOffset) {
+        break;
       }
+
+      final eventsToApply = <SyncEvent>[];
+
+      for (int i = 0; i < readResult.lines.length; i++) {
+        final line = readResult.lines[i];
+        try {
+          final json = jsonDecode(line) as Map<String, dynamic>;
+          final event = SyncEvent.fromJson(json);
+
+          if (event is EpochHeaderSyncEvent) {
+            newGen = event.gen;
+            for (final r in event.reviewLogs) {
+              pulledRevlogGlobalIds.add(r.globalId);
+            }
+            eventsToApply.add(event);
+          } else {
+            if (event is ReviewLogSyncEvent) {
+              pulledRevlogGlobalIds.add(event.globalId);
+            }
+            eventsToApply.add(event);
+          }
+        } catch (e) {
+          developer.log(
+            'Skipping malformed sync event line from $peerId: $e',
+            name: 'FileBasedSyncService',
+          );
+        }
+      }
+
+      if (eventsToApply.isNotEmpty) {
+        await merger.mergeEvents(eventsToApply);
+        totalApplied += eventsToApply.length;
+      }
+
+      fromOffset = readResult.newByteOffset;
+
+      // Update cursor after each chunk
+      await db
+          .into(db.syncPeerCursors)
+          .insertOnConflictUpdate(
+            SyncPeerCursorsCompanion(
+              peerId: Value(peerId),
+              gen: Value(newGen),
+              byteOffset: Value(fromOffset),
+              lastSyncedAt: Value(DateTime.now().toUtc()),
+            ),
+          );
     }
 
-    if (eventsToApply.isNotEmpty) {
-      await merger.mergeEvents(eventsToApply);
-    }
-
-    // Update cursor
-    await db
-        .into(db.syncPeerCursors)
-        .insertOnConflictUpdate(
-          SyncPeerCursorsCompanion(
-            peerId: Value(peerId),
-            gen: Value(newGen),
-            byteOffset: Value(readResult.newByteOffset),
-            lastSyncedAt: Value(DateTime.now().toUtc()),
-          ),
-        );
-
-    return eventsToApply.length;
+    return totalApplied;
   }
 
   /// Appends a locally generated event to own mailbox.
@@ -210,7 +250,13 @@ class FileBasedSyncService {
 
   Future<void> _pushLocalChangesOrCompact() async {
     final ownSize = await storage.getOwnFileSize();
-    if (ownSize == 0 || ownSize > maxMailboxSizeBytes) {
+    final lastCompactedBytes =
+        int.tryParse(await db.getSetting(_lastCompactedBytesKey) ?? '0') ?? 0;
+    final dynamicThreshold = lastCompactedBytes * 2 > maxMailboxSizeBytes
+        ? lastCompactedBytes * 2
+        : maxMailboxSizeBytes;
+
+    if (ownSize == 0 || ownSize > dynamicThreshold) {
       await compactOwnMailbox();
       return;
     }
@@ -237,17 +283,18 @@ class FileBasedSyncService {
     }
 
     final data = await _loadSyncableTables(minReviewLogId: lastRevlogId);
+    final pendingLines = <String>[];
 
     for (final d in data.decks) {
       if (isOwnOrNewerHlc(d.updatedHlc)) {
-        await emitLocalEvent(_toDeckEvent(d));
+        pendingLines.add(jsonEncode(_toDeckEvent(d).toJson()));
         trackHlc(d.updatedHlc);
       }
     }
 
     for (final t in data.tags) {
       if (isOwnOrNewerHlc(t.updatedHlc)) {
-        await emitLocalEvent(_toTagEvent(t));
+        pendingLines.add(jsonEncode(_toTagEvent(t).toJson()));
         trackHlc(t.updatedHlc);
       }
     }
@@ -256,7 +303,7 @@ class FileBasedSyncService {
       final contentNewer = isOwnOrNewerHlc(c.contentHlc);
       final scheduleNewer = isOwnOrNewerHlc(c.scheduleHlc);
       if (contentNewer || scheduleNewer) {
-        await emitLocalEvent(_toCardEvent(c));
+        pendingLines.add(jsonEncode(_toCardEvent(c).toJson()));
         if (contentNewer) trackHlc(c.contentHlc);
         if (scheduleNewer) trackHlc(c.scheduleHlc);
       }
@@ -264,22 +311,26 @@ class FileBasedSyncService {
 
     for (final ct in data.cardTags) {
       if (isOwnOrNewerHlc(ct.updatedHlc)) {
-        await emitLocalEvent(_toCardTagEvent(ct));
+        pendingLines.add(jsonEncode(_toCardTagEvent(ct).toJson()));
         trackHlc(ct.updatedHlc);
       }
     }
 
     var maxRevlogId = lastRevlogId;
     for (final r in data.reviewLogs) {
-      await emitLocalEvent(_toReviewLogEvent(r));
+      pendingLines.add(jsonEncode(_toReviewLogEvent(r).toJson()));
       if (r.id > maxRevlogId) maxRevlogId = r.id;
     }
 
     for (final tb in data.tombstones) {
       if (isOwnOrNewerHlc(tb.deletedHlc)) {
-        await emitLocalEvent(_toTombstoneEvent(tb));
+        pendingLines.add(jsonEncode(_toTombstoneEvent(tb).toJson()));
         trackHlc(tb.deletedHlc);
       }
+    }
+
+    if (pendingLines.isNotEmpty) {
+      await storage.appendOwnEvents(pendingLines);
     }
 
     if (maxHlc != lastHlc) {
@@ -288,13 +339,6 @@ class FileBasedSyncService {
     if (maxRevlogId != lastRevlogId) {
       await db.setSetting(_lastPushedRevlogIdKey, maxRevlogId.toString());
     }
-  }
-
-  Future<int> _getMaxReviewLogId() async {
-    final maxIdExp = db.reviewLogs.id.max();
-    final query = db.selectOnly(db.reviewLogs)..addColumns([maxIdExp]);
-    final row = await query.getSingleOrNull();
-    return row?.read(maxIdExp) ?? 0;
   }
 
   /// Rewrites own `events.jsonl` with an Epoch header containing a full
@@ -356,6 +400,8 @@ class FileBasedSyncService {
     );
 
     await storage.rewriteOwnFile(jsonEncode(epoch.toJson()));
+    final compactedSize = await storage.getOwnFileSize();
+    await db.setSetting(_lastCompactedBytesKey, compactedSize.toString());
     await db.setSetting('sync_own_gen', nextGen.toString());
     if (maxHlc.isNotEmpty) {
       await db.setSetting(_lastPushedHlcKey, maxHlc);

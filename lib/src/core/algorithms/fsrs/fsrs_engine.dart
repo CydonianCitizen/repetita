@@ -36,33 +36,44 @@ class FsrsEngine implements SrsScheduler {
   }
 
   double nextRecallStability(double d, double s, double r, Rating rating) {
+    final safeS = (s.isFinite && s > 0.1) ? s : 0.1;
+    final safeD = (d.isFinite ? d : 5.0).clamp(1.0, 10.0);
+    final safeR = (r.isFinite ? r : 0.9).clamp(0.0, 1.0);
     final hardPenalty = rating == Rating.hard ? parameters.w[15] : 1.0;
     final easyBonus = rating == Rating.easy ? parameters.w[16] : 1.0;
-    final sPower = pow(s, -parameters.w[9]).toDouble();
-    final rFactor = exp(parameters.w[10] * (1.0 - r)) - 1.0;
+    final sPower = pow(safeS, -parameters.w[9]).toDouble();
+    final rFactor = exp(parameters.w[10] * (1.0 - safeR)) - 1.0;
     final nextS =
-        s *
+        safeS *
         (1.0 +
             exp(parameters.w[8]) *
-                (11.0 - d) *
+                (11.0 - safeD) *
                 sPower *
                 rFactor *
                 hardPenalty *
                 easyBonus);
+    if (!nextS.isFinite) return safeS;
     return max(0.1, nextS);
   }
 
   double nextLapseStability(double d, double s, double r) {
-    final dPower = pow(d, -parameters.w[12]).toDouble();
-    final sPower = pow(s + 1.0, parameters.w[13]).toDouble() - 1.0;
-    final rFactor = exp(parameters.w[14] * (1.0 - r));
+    final safeS = (s.isFinite && s > 0.1) ? s : 0.1;
+    final safeD = (d.isFinite ? d : 5.0).clamp(1.0, 10.0);
+    final safeR = (r.isFinite ? r : 0.9).clamp(0.0, 1.0);
+    final dPower = pow(safeD, -parameters.w[12]).toDouble();
+    final sPower = pow(safeS + 1.0, parameters.w[13]).toDouble() - 1.0;
+    final rFactor = exp(parameters.w[14] * (1.0 - safeR));
     final lapseS = parameters.w[11] * dPower * sPower * rFactor;
-    return min(s, lapseS).clamp(0.1, double.infinity);
+    if (!lapseS.isFinite) return 0.1;
+    return min(safeS, lapseS).clamp(0.1, double.infinity);
   }
 
   int nextInterval(double s) {
-    final interval = (s / factor * (pow(parameters.requestRetention, -2) - 1.0))
-        .round();
+    final safeS = (s.isFinite && s > 0.1) ? s : 0.1;
+    final safeRetention = parameters.requestRetention.clamp(0.01, 0.999);
+    final raw = safeS / factor * (pow(safeRetention, -2) - 1.0);
+    if (!raw.isFinite) return 1;
+    final interval = raw.round();
     return interval.clamp(1, parameters.maximumInterval);
   }
 
@@ -171,6 +182,7 @@ class FsrsEngine implements SrsScheduler {
       lastReview: reviewTimeUtc,
       reps: newReps,
       lapses: newLapses,
+      easinessFactor: card.easinessFactor,
     );
 
     final log = ReviewLogSnapshot(
@@ -183,6 +195,7 @@ class FsrsEngine implements SrsScheduler {
       lastElapsedDays: card.lastReview == null ? 0 : elapsedDays,
       scheduledDays: scheduledDays,
       reviewedAt: reviewTimeUtc,
+      easinessFactor: card.easinessFactor,
     );
 
     return RecordLog(card: updatedCard, log: log);

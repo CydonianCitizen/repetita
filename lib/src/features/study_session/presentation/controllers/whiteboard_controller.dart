@@ -110,6 +110,15 @@ class WhiteboardController extends Notifier<WhiteboardState> {
     }
   }
 
+  /// Commits a completed stroke directly (avoids per-point Riverpod rebuilds during pan).
+  void commitStroke(WhiteboardStroke stroke) {
+    if (stroke.points.isEmpty) return;
+    state = state.copyWith(
+      strokes: [...state.strokes, stroke],
+      clearActiveStroke: true,
+    );
+  }
+
   void undo() {
     if (state.strokes.isNotEmpty) {
       final updated = List<WhiteboardStroke>.from(state.strokes)..removeLast();

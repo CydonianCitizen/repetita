@@ -68,6 +68,7 @@ void main() {
         // Type in search bar
         final searchInput = find.byKey(const Key('card_browser_search_input'));
         await tester.enterText(searchInput, 'Action');
+        await tester.pump(const Duration(milliseconds: 300));
         await tester.pumpAndSettle();
 
         expect(find.text('Action Potential'), findsOneWidget);
@@ -150,6 +151,7 @@ void main() {
       // Type search
       final searchInput = find.byKey(const Key('card_browser_search_input'));
       await tester.enterText(searchInput, 'Helium');
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
 
       // Reset button appears

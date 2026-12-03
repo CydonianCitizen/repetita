@@ -38,7 +38,7 @@ class ImageOcclusionCardView extends StatelessWidget {
                   MediaImageWidget(
                     mediaReference: data.mediaReference,
                     fit: BoxFit.contain,
-                    enableZoom: true,
+                    enableZoom: isAnswerRevealed,
                   ),
                   Positioned.fill(
                     child: IgnorePointer(

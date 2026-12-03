@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/generated/app_localizations.dart';
+import '../../domain/deck_hierarchy.dart';
 
 class DeckFormDialog extends StatefulWidget {
   const DeckFormDialog({super.key, this.initialName, this.initialDescription});
@@ -84,7 +85,8 @@ class _DeckFormDialogState extends State<DeckFormDialog> {
                 ),
                 validator: (value) {
                   final trimmed = value?.trim() ?? '';
-                  if (trimmed.isEmpty) {
+                  if (trimmed.isEmpty ||
+                      DeckHierarchyHelper.normalizeDeckPath(trimmed).isEmpty) {
                     return l10n?.deckNameRequired ?? 'Deck name is required';
                   }
                   if (trimmed.length > 100) {

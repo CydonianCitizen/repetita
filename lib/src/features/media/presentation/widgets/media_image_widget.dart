@@ -3,11 +3,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/database/database_provider.dart';
 import '../../../../core/l10n/generated/app_localizations.dart';
+import '../../data/services/media_service.dart';
 import '../dialogs/image_viewer_dialog.dart';
 
-class MediaImageWidget extends ConsumerWidget {
+class MediaImageWidget extends ConsumerStatefulWidget {
   const MediaImageWidget({
     super.key,
     required this.mediaReference,
@@ -26,17 +26,51 @@ class MediaImageWidget extends ConsumerWidget {
   final int? cacheWidth;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MediaImageWidget> createState() => _MediaImageWidgetState();
+}
+
+class _MediaImageWidgetState extends ConsumerState<MediaImageWidget> {
+  Future<File>? _fileFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _initFileFuture();
+  }
+
+  @override
+  void didUpdateWidget(covariant MediaImageWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.mediaReference != widget.mediaReference) {
+      _initFileFuture();
+    }
+  }
+
+  void _initFileFuture() {
+    final mediaService = ref.read(mediaServiceProvider);
+    if (mediaService.mediaDirectory == null) {
+      _fileFuture = mediaService.getMediaFileAsync(widget.mediaReference);
+    } else {
+      _fileFuture = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final mediaService = ref.watch(mediaServiceProvider);
     if (mediaService.mediaDirectory != null) {
-      return _buildForFile(context, mediaService.getMediaFile(mediaReference));
+      return _buildForFile(
+        context,
+        mediaService.getMediaFile(widget.mediaReference),
+      );
     }
 
+    _fileFuture ??= mediaService.getMediaFileAsync(widget.mediaReference);
     return FutureBuilder<File>(
-      future: mediaService.getMediaFileAsync(mediaReference),
+      future: _fileFuture,
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
-          return SizedBox(height: height ?? 80, width: width);
+          return SizedBox(height: widget.height ?? 80, width: widget.width);
         }
         return _buildForFile(context, snapshot.data!);
       },
@@ -51,14 +85,14 @@ class MediaImageWidget extends ConsumerWidget {
     try {
       final imageWidget = Image.file(
         file,
-        height: height,
-        width: width,
-        fit: fit,
-        cacheWidth: cacheWidth,
+        height: widget.height,
+        width: widget.width,
+        fit: widget.fit,
+        cacheWidth: widget.cacheWidth,
         errorBuilder: (_, _, _) => _buildError(context),
       );
 
-      if (!enableZoom) {
+      if (!widget.enableZoom) {
         return ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: imageWidget,
@@ -103,8 +137,8 @@ class MediaImageWidget extends ConsumerWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     return Container(
-      height: height ?? 80,
-      width: width,
+      height: widget.height ?? 80,
+      width: widget.width,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: theme.colorScheme.errorContainer.withValues(alpha: 0.25),

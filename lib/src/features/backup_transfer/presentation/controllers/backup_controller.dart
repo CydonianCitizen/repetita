@@ -2,8 +2,10 @@ import 'dart:typed_data';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../../../core/database/database_provider.dart';
 import '../../../../core/services/file_picker_service.dart';
+import '../../data/services/anki_export_service.dart';
+import '../../data/services/anki_package_service.dart';
+import '../../data/services/backup_service.dart';
 import '../../domain/models/anki_models.dart';
 import '../../domain/models/backup_payload.dart';
 
@@ -40,7 +42,10 @@ class BackupController extends _$BackupController {
       );
     });
     if (state.hasError) {
-      throw state.error!;
+      Error.throwWithStackTrace(
+        state.error!,
+        state.stackTrace ?? StackTrace.current,
+      );
     }
   }
 
@@ -101,8 +106,14 @@ class BackupController extends _$BackupController {
     final picker = ref.read(filePickerServiceProvider);
     final file = await picker.pickFile(allowedExtensions: ['apkg']);
     if (file == null) return null;
-    final bytes = await file.readBytes();
-    return importAnkiPackage(bytes, targetDeckId: targetDeckId);
+    state = const AsyncLoading();
+    try {
+      final bytes = await file.readBytes();
+      return await importAnkiPackage(bytes, targetDeckId: targetDeckId);
+    } catch (e, st) {
+      state = AsyncError(e, st);
+      rethrow;
+    }
   }
 
   Future<List<int>> exportAnki({

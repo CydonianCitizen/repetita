@@ -17,8 +17,11 @@ class ReminderController extends _$ReminderController {
   static const _keyHour = 'reminder_hour';
   static const _keyMinute = 'reminder_minute';
 
+  bool _hasLocalMutation = false;
+
   @override
   ReminderSettings build() {
+    _hasLocalMutation = false;
     _loadPersistedSettings();
     return const ReminderSettings();
   }
@@ -29,6 +32,7 @@ class ReminderController extends _$ReminderController {
     final hourStr = await db.getSetting(_keyHour);
     final minuteStr = await db.getSetting(_keyMinute);
 
+    if (!ref.mounted || _hasLocalMutation) return;
     if (enabledStr == null && hourStr == null && minuteStr == null) {
       return;
     }
@@ -45,6 +49,7 @@ class ReminderController extends _$ReminderController {
     required String title,
     required String body,
   }) async {
+    _hasLocalMutation = true;
     final service = ref.read(notificationServiceProvider);
     if (enabled) {
       final granted = await service.requestPermissions();
@@ -66,6 +71,7 @@ class ReminderController extends _$ReminderController {
         throw Exception('Failed to cancel reminder');
       }
     }
+    if (!ref.mounted) return;
     state = state.copyWith(enabled: enabled);
     final db = ref.read(databaseProvider);
     await db.setSetting(_keyEnabled, enabled.toString());
@@ -77,6 +83,7 @@ class ReminderController extends _$ReminderController {
     required String title,
     required String body,
   }) async {
+    _hasLocalMutation = true;
     final service = ref.read(notificationServiceProvider);
     if (state.enabled) {
       final success = await service.scheduleDailyReminder(
@@ -89,6 +96,7 @@ class ReminderController extends _$ReminderController {
         throw Exception('Failed to schedule daily reminder');
       }
     }
+    if (!ref.mounted) return;
     state = state.copyWith(hour: hour, minute: minute);
     final db = ref.read(databaseProvider);
     await db.setSetting(_keyHour, hour.toString());

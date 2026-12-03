@@ -15,6 +15,7 @@ import '../../../core/utils/text_direction_utils.dart';
 import '../../../core/database/database_provider.dart';
 import '../../tags/presentation/controllers/tags_controller.dart';
 import '../../media/data/services/audio_service.dart';
+import '../../media/data/services/media_service.dart';
 import 'controllers/card_list_controller.dart';
 import 'dialogs/audio_recorder_dialog.dart';
 import 'image_occlusion_editor_screen.dart';
@@ -160,20 +161,28 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
   }
 
   Future<void> _pickAndInsertImage(TextEditingController controller) async {
-    final media = await _pickAndSaveImage();
-    if (media == null) return;
+    try {
+      final media = await _pickAndSaveImage();
+      if (media == null || !mounted) return;
 
-    final insertTag = '![alt](media://${media.fileName})';
-    final text = controller.text;
-    final selection = controller.selection;
-    final start = selection.start >= 0 ? selection.start : text.length;
-    final end = selection.end >= 0 ? selection.end : text.length;
+      final insertTag = '![alt](media://${media.fileName})';
+      final text = controller.text;
+      final selection = controller.selection;
+      final start = selection.start >= 0 ? selection.start : text.length;
+      final end = selection.end >= 0 ? selection.end : text.length;
 
-    final newText = text.replaceRange(start, end, insertTag);
-    controller.value = TextEditingValue(
-      text: newText,
-      selection: TextSelection.collapsed(offset: start + insertTag.length),
-    );
+      final newText = text.replaceRange(start, end, insertTag);
+      controller.value = TextEditingValue(
+        text: newText,
+        selection: TextSelection.collapsed(offset: start + insertTag.length),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to insert image: $e')),
+        );
+      }
+    }
   }
 
   Widget _buildImageThumbnails(TextEditingController controller) {
@@ -295,6 +304,7 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
 
   Future<void> _recordAndInsertAudio(TextEditingController controller) async {
     final soundTag = await AudioRecorderDialog.show(context);
+    if (!mounted) return;
     if (soundTag != null && soundTag.isNotEmpty) {
       final currentText = controller.text;
       final separator = currentText.isNotEmpty && !currentText.endsWith('\n')
@@ -326,157 +336,21 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
   }
 
   Future<void> _showAddTagDialog(BuildContext context) async {
-    final l10n = AppLocalizations.of(context);
-    final textController = TextEditingController();
-
     await showDialog<void>(
       context: context,
-      builder: (context) {
-        return Consumer(
-          builder: (context, ref, _) {
-            final allTagsAsync = ref.watch(tagsControllerProvider);
-            final allTags = allTagsAsync.value ?? [];
-
-            return StatefulBuilder(
-              builder: (context, setDialogState) {
-                return AlertDialog(
-                  title: Text(l10n?.selectTags ?? 'Select Tags'),
-                  content: SizedBox(
-                    width: double.maxFinite,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                key: const Key('new_tag_field'),
-                                controller: textController,
-                                autofocus: true,
-                                decoration: InputDecoration(
-                                  hintText:
-                                      l10n?.newTagHint ?? 'Enter tag name...',
-                                  isDense: true,
-                                  border: const OutlineInputBorder(),
-                                ),
-                                onSubmitted: (value) async {
-                                  final name = value.trim();
-                                  if (name.isNotEmpty) {
-                                    final tagId = await ref
-                                        .read(tagsControllerProvider.notifier)
-                                        .createTag(name);
-                                    final newTag = Tag(
-                                      id: tagId,
-                                      globalId: '',
-                                      name: name,
-                                      color: 0,
-                                      createdAt: DateTime.now().toUtc(),
-                                      updatedHlc: '',
-                                    );
-                                    if (!_selectedTags.any(
-                                      (t) => t.id == tagId,
-                                    )) {
-                                      setState(() => _selectedTags.add(newTag));
-                                    }
-                                    if (context.mounted) {
-                                      Navigator.of(context).pop();
-                                    }
-                                  }
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            IconButton.filledTonal(
-                              key: const Key('confirm_add_tag_button'),
-                              tooltip: l10n?.addTag ?? 'Add Tag',
-                              icon: const Icon(Icons.add),
-                              onPressed: () async {
-                                final name = textController.text.trim();
-                                if (name.isNotEmpty) {
-                                  final tagId = await ref
-                                      .read(tagsControllerProvider.notifier)
-                                      .createTag(name);
-                                  final newTag = Tag(
-                                    id: tagId,
-                                    globalId: '',
-                                    name: name,
-                                    color: 0,
-                                    createdAt: DateTime.now().toUtc(),
-                                    updatedHlc: '',
-                                  );
-                                  if (!_selectedTags.any(
-                                    (t) => t.id == tagId,
-                                  )) {
-                                    setState(() => _selectedTags.add(newTag));
-                                  }
-                                  if (context.mounted) {
-                                    Navigator.of(context).pop();
-                                  }
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                        if (allTags.isNotEmpty) ...[
-                          const SizedBox(height: 16),
-                          Text(
-                            l10n?.tags ?? 'Tags',
-                            style: Theme.of(context).textTheme.labelMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxHeight: 180),
-                            child: SingleChildScrollView(
-                              child: Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: allTags.map((tag) {
-                                  final isSelected = _selectedTags.any(
-                                    (t) => t.id == tag.id,
-                                  );
-                                  return FilterChip(
-                                    label: Text(tag.name),
-                                    selected: isSelected,
-                                    onSelected: (selected) {
-                                      setDialogState(() {
-                                        if (selected) {
-                                          if (!_selectedTags.any(
-                                            (t) => t.id == tag.id,
-                                          )) {
-                                            _selectedTags.add(tag);
-                                          }
-                                        } else {
-                                          _selectedTags.removeWhere(
-                                            (t) => t.id == tag.id,
-                                          );
-                                        }
-                                      });
-                                      setState(() {});
-                                    },
-                                  );
-                                }).toList(),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Text(
-                        MaterialLocalizations.of(context).okButtonLabel,
-                      ),
-                    ),
-                  ],
-                );
-              },
+      builder: (dialogContext) => _AddTagDialog(
+        selectedTags: _selectedTags,
+        onSelectionChanged: () {
+          if (mounted) setState(() {});
+        },
+        onError: (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(this.context).showSnackBar(
+              SnackBar(content: Text('Failed to create tag: $e')),
             );
-          },
-        );
-      },
+          }
+        },
+      ),
     );
   }
 
@@ -652,15 +526,19 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
           if (!_isSaving) _save(addAnother: false);
         },
       },
-      child: PopScope(
-        canPop: !_hasChanges || _isSaving,
-        onPopInvokedWithResult: (didPop, result) async {
-          if (didPop) return;
-          final shouldDiscard = await _showDiscardConfirmation(context);
-          if (shouldDiscard && context.mounted) {
-            Navigator.of(context).pop();
-          }
-        },
+      child: ListenableBuilder(
+        listenable: Listenable.merge([_frontController, _backController]),
+        builder: (context, child) => PopScope(
+          canPop: !_hasChanges || _isSaving,
+          onPopInvokedWithResult: (didPop, result) async {
+            if (didPop) return;
+            final shouldDiscard = await _showDiscardConfirmation(context);
+            if (shouldDiscard && context.mounted) {
+              Navigator.of(context).pop();
+            }
+          },
+          child: child!,
+        ),
         child: Scaffold(
           appBar: AppBar(
             title: Text(title),
@@ -993,6 +871,152 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _AddTagDialog extends ConsumerStatefulWidget {
+  const _AddTagDialog({
+    required this.selectedTags,
+    required this.onSelectionChanged,
+    required this.onError,
+  });
+
+  final List<Tag> selectedTags;
+  final VoidCallback onSelectionChanged;
+  final void Function(Object error) onError;
+
+  @override
+  ConsumerState<_AddTagDialog> createState() => _AddTagDialogState();
+}
+
+class _AddTagDialogState extends ConsumerState<_AddTagDialog> {
+  final _textController = TextEditingController();
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitTag(String rawValue) async {
+    final trimmed = rawValue.trim();
+    if (trimmed.isEmpty) return;
+    final name = trimmed.length > 50 ? trimmed.substring(0, 50) : trimmed;
+    try {
+      final tagId = await ref
+          .read(tagsControllerProvider.notifier)
+          .createTag(name);
+      if (!mounted) return;
+      final newTag = Tag(
+        id: tagId,
+        globalId: '',
+        name: name,
+        color: 0,
+        createdAt: DateTime.now().toUtc(),
+        updatedHlc: '',
+      );
+      if (!widget.selectedTags.any((t) => t.id == tagId)) {
+        widget.selectedTags.add(newTag);
+        widget.onSelectionChanged();
+      }
+      Navigator.of(context).pop();
+    } catch (e) {
+      widget.onError(e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final allTagsAsync = ref.watch(tagsControllerProvider);
+    final allTags = allTagsAsync.value ?? [];
+
+    return AlertDialog(
+      title: Text(l10n?.selectTags ?? 'Select Tags'),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('new_tag_field'),
+                    controller: _textController,
+                    autofocus: true,
+                    maxLength: 50,
+                    decoration: InputDecoration(
+                      hintText: l10n?.newTagHint ?? 'Enter tag name...',
+                      isDense: true,
+                      counterText: '',
+                      border: const OutlineInputBorder(),
+                    ),
+                    onSubmitted: _submitTag,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  key: const Key('confirm_add_tag_button'),
+                  tooltip: l10n?.addTag ?? 'Add Tag',
+                  icon: const Icon(Icons.add),
+                  onPressed: () => _submitTag(_textController.text),
+                ),
+              ],
+            ),
+            if (allTags.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(
+                l10n?.tags ?? 'Tags',
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+              const SizedBox(height: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 180),
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: allTags.map((tag) {
+                      final isSelected = widget.selectedTags.any(
+                        (t) => t.id == tag.id,
+                      );
+                      return FilterChip(
+                        label: Text(tag.name),
+                        selected: isSelected,
+                        onSelected: (selected) {
+                          setState(() {
+                            if (selected) {
+                              if (!widget.selectedTags.any(
+                                (t) => t.id == tag.id,
+                              )) {
+                                widget.selectedTags.add(tag);
+                              }
+                            } else {
+                              widget.selectedTags.removeWhere(
+                                (t) => t.id == tag.id,
+                              );
+                            }
+                          });
+                          widget.onSelectionChanged();
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(MaterialLocalizations.of(context).okButtonLabel),
+        ),
+      ],
     );
   }
 }

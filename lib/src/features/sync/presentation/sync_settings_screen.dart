@@ -46,13 +46,17 @@ class SyncSettingsScreen extends ConsumerWidget {
                     ),
                   ),
                   subtitle: Text(
-                    isConfigured
+                    dirPathAsync.hasError
+                        ? 'Error: ${dirPathAsync.error}'
+                        : isConfigured
                         ? (l10n?.syncFolderActive ??
                               'Shared folder active for data exchange')
                         : (l10n?.syncFolderSubtitle ??
                               'Select a Syncthing, USB, or shared folder'),
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
+                      color: dirPathAsync.hasError
+                          ? colorScheme.error
+                          : colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -78,6 +82,7 @@ class SyncSettingsScreen extends ConsumerWidget {
                                 l10n?.syncSelectFolderTitle ??
                                 'Select folder for Zero-Cloud Sync',
                           );
+                          if (!context.mounted) return;
                           if (path != null) {
                             await ref
                                 .read(syncDirectoryPathProvider.notifier)

@@ -19,10 +19,34 @@ class NotificationService {
   static const String channelDescription =
       'Daily spaced repetition study reminders for Repetita';
 
+  static void _configureLocalTimeZone() {
+    tz.initializeTimeZones();
+    final now = DateTime.now();
+    final locations = tz.timeZoneDatabase.locations;
+
+    // 1. Direct match if platform reports an IANA timezone identifier
+    final direct = locations[now.timeZoneName];
+    if (direct != null) {
+      tz.setLocalLocation(direct);
+      return;
+    }
+
+    // 2. Match a canonical IANA location whose current UTC offset matches the device
+    final targetOffset = now.timeZoneOffset;
+    for (final location in locations.values) {
+      if (location.currentTimeZone.offset == targetOffset) {
+        tz.setLocalLocation(location);
+        return;
+      }
+    }
+
+    tz.setLocalLocation(tz.UTC);
+  }
+
   Future<bool> initialize() async {
     if (_initialized) return true;
 
-    tz.initializeTimeZones();
+    _configureLocalTimeZone();
 
     const androidSettings = AndroidInitializationSettings(
       '@mipmap/ic_launcher',
@@ -53,12 +77,11 @@ class NotificationService {
       final success = await _plugin.initialize(settings: initSettings);
       _initialized = success ?? true;
       return _initialized;
+    } on MissingPluginException {
+      _initialized = true;
+      return true;
     } catch (e) {
       debugPrint('NotificationService init error (handled): $e');
-      if (e is MissingPluginException || (e is Error && e is! ArgumentError)) {
-        _initialized = true;
-        return true;
-      }
       return false;
     }
   }
@@ -106,11 +129,10 @@ class NotificationService {
       }
 
       return true;
+    } on MissingPluginException {
+      return true;
     } catch (e) {
       debugPrint('Permission request exception: $e');
-      if (e is MissingPluginException || (e is Error && e is! ArgumentError)) {
-        return true;
-      }
       return false;
     }
   }
@@ -122,6 +144,7 @@ class NotificationService {
       presentSound: true,
     );
     const linux = LinuxNotificationDetails();
+    const windows = WindowsNotificationDetails();
     return const NotificationDetails(
       android: AndroidNotificationDetails(
         channelId,
@@ -134,6 +157,7 @@ class NotificationService {
       iOS: darwin,
       macOS: darwin,
       linux: linux,
+      windows: windows,
     );
   }
 
@@ -151,11 +175,10 @@ class NotificationService {
         notificationDetails: _notificationDetails(),
       );
       return true;
+    } on MissingPluginException {
+      return true;
     } catch (e) {
       debugPrint('showTestNotification error: $e');
-      if (e is MissingPluginException || (e is Error && e is! ArgumentError)) {
-        return true;
-      }
       return false;
     }
   }
@@ -182,21 +205,51 @@ class NotificationService {
         scheduledDate = scheduledDate.add(const Duration(days: 1));
       }
 
-      await _plugin.zonedSchedule(
-        id: reminderNotificationId,
-        title: title,
-        body: body,
-        scheduledDate: scheduledDate,
-        notificationDetails: _notificationDetails(),
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        matchDateTimeComponents: DateTimeComponents.time,
-      );
+      // Check Android 14+ exact alarm capability; fall back to inexact when unavailable
+      var scheduleMode = AndroidScheduleMode.inexactAllowWhileIdle;
+      final androidImpl = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      if (androidImpl != null) {
+        final canExact =
+            await androidImpl.canScheduleExactNotifications() ?? false;
+        if (canExact) {
+          scheduleMode = AndroidScheduleMode.exactAllowWhileIdle;
+        }
+      }
+
+      try {
+        await _plugin.zonedSchedule(
+          id: reminderNotificationId,
+          title: title,
+          body: body,
+          scheduledDate: scheduledDate,
+          notificationDetails: _notificationDetails(),
+          androidScheduleMode: scheduleMode,
+          matchDateTimeComponents: DateTimeComponents.time,
+        );
+      } on PlatformException catch (e) {
+        if (e.code == 'exact_alarms_not_permitted' &&
+            scheduleMode != AndroidScheduleMode.inexactAllowWhileIdle) {
+          await _plugin.zonedSchedule(
+            id: reminderNotificationId,
+            title: title,
+            body: body,
+            scheduledDate: scheduledDate,
+            notificationDetails: _notificationDetails(),
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            matchDateTimeComponents: DateTimeComponents.time,
+          );
+        } else {
+          rethrow;
+        }
+      }
+      return true;
+    } on MissingPluginException {
       return true;
     } catch (e) {
       debugPrint('scheduleDailyReminder error: $e');
-      if (e is MissingPluginException || (e is Error && e is! ArgumentError)) {
-        return true;
-      }
       return false;
     }
   }
@@ -205,11 +258,10 @@ class NotificationService {
     try {
       await _plugin.cancel(id: reminderNotificationId);
       return true;
+    } on MissingPluginException {
+      return true;
     } catch (e) {
       debugPrint('cancelReminder error: $e');
-      if (e is MissingPluginException || (e is Error && e is! ArgumentError)) {
-        return true;
-      }
       return false;
     }
   }

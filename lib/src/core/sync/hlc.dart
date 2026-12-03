@@ -48,11 +48,17 @@ class Hlc implements Comparable<Hlc> {
     return Hlc(millis: wallMs, counter: 0, nodeId: nodeId);
   }
 
+  /// Maximum counter value before rolling over into the next millisecond.
+  static const int maxCounter = 99999;
+
   /// Advances the clock when a local event is generated.
   Hlc send([DateTime? now]) {
-    final wallMs = (now ?? DateTime.now().toUtc()).millisecondsSinceEpoch;
+    final wallMs = max(0, (now ?? DateTime.now().toUtc()).millisecondsSinceEpoch);
     if (wallMs > millis) {
       return Hlc(millis: wallMs, counter: 0, nodeId: nodeId);
+    }
+    if (counter >= maxCounter) {
+      return Hlc(millis: millis + 1, counter: 0, nodeId: nodeId);
     }
     return Hlc(millis: millis, counter: counter + 1, nodeId: nodeId);
   }
@@ -60,7 +66,7 @@ class Hlc implements Comparable<Hlc> {
   /// Merges a remote HLC on incoming sync, updating the local clock
   /// to ensure causality (Lamport condition: local > remote).
   Hlc receive(Hlc remote, [DateTime? now]) {
-    final wallMs = (now ?? DateTime.now().toUtc()).millisecondsSinceEpoch;
+    final wallMs = max(0, (now ?? DateTime.now().toUtc()).millisecondsSinceEpoch);
 
     // Check drift guard: if remote time is excessively ahead of physical time,
     // we clamp the physical advance to wallMs + maxDriftMs to prevent clock sabotage.
@@ -68,7 +74,7 @@ class Hlc implements Comparable<Hlc> {
         ? wallMs + maxDriftMs
         : remote.millis;
 
-    final maxMs = max(wallMs, max(millis, effectiveRemoteMs));
+    var maxMs = max(wallMs, max(millis, effectiveRemoteMs));
 
     int newCounter;
     if (maxMs == millis && maxMs == effectiveRemoteMs) {
@@ -81,14 +87,21 @@ class Hlc implements Comparable<Hlc> {
       newCounter = 0;
     }
 
+    if (newCounter > maxCounter) {
+      maxMs += 1;
+      newCounter = 0;
+    }
+
     return Hlc(millis: maxMs, counter: newCounter, nodeId: nodeId);
   }
 
   /// Serializes the HLC to a zero-padded string so that lexicographical
   /// string comparison exactly matches chronological ordering in SQLite and Dart.
   String pack() {
-    final m = millis.toString().padLeft(15, '0');
-    final c = counter.toString().padLeft(5, '0');
+    final safeMillis = millis < 0 ? 0 : millis;
+    final safeCounter = counter.clamp(0, maxCounter);
+    final m = safeMillis.toString().padLeft(15, '0');
+    final c = safeCounter.toString().padLeft(5, '0');
     return '$m:$c:$nodeId';
   }
 

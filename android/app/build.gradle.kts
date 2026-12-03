@@ -41,19 +41,43 @@ android {
 
     signingConfigs {
         create("release") {
-            keyAlias = keystoreProperties["keyAlias"] as String?
-            keyPassword = keystoreProperties["keyPassword"] as String?
-            storeFile = keystoreProperties["storeFile"]?.let { file(it as String) }
-            storePassword = keystoreProperties["storePassword"] as String?
+            if (keystorePropertiesFile.exists()) {
+                val alias = (keystoreProperties["keyAlias"] as? String)?.trim()
+                val keyPass = (keystoreProperties["keyPassword"] as? String)?.trim()
+                val storePath = (keystoreProperties["storeFile"] as? String)?.trim()
+                val storePass = (keystoreProperties["storePassword"] as? String)?.trim()
+                require(
+                    !alias.isNullOrEmpty() &&
+                        !keyPass.isNullOrEmpty() &&
+                        !storePath.isNullOrEmpty() &&
+                        !storePass.isNullOrEmpty()
+                ) {
+                    "android/key.properties must define non-empty keyAlias, keyPassword, storeFile, and storePassword."
+                }
+                keyAlias = alias
+                keyPassword = keyPass
+                storeFile = file(storePath)
+                storePassword = storePass
+            }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists()) {
-                signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            val isReleaseTask = gradle.startParameter.taskNames.any {
+                it.contains("Release", ignoreCase = true)
+            }
+            val allowDebugSigning = project.findProperty("allowDebugSigning") == "true"
+            if (keystorePropertiesFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            } else if (allowDebugSigning || !isReleaseTask) {
+                signingConfig = signingConfigs.getByName("debug")
             } else {
-                signingConfigs.getByName("debug")
+                throw GradleException(
+                    "Release build requires android/key.properties. Pass -PallowDebugSigning=true only for local testing."
+                )
             }
         }
     }

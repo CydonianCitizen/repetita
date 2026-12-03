@@ -15,27 +15,34 @@ class TagsDao extends DatabaseAccessor<AppDatabase> with _$TagsDaoMixin {
   }
 
   Future<int> getOrCreateTag(String name, {int color = 0}) async {
-    final cleanName = name.trim();
-    if (cleanName.isEmpty) return 0;
-
-    final existing = await (select(
-      tags,
-    )..where((t) => t.name.equals(cleanName))).getSingleOrNull();
-
-    if (existing != null) {
-      return existing.id;
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError.value(name, 'name', 'Tag name cannot be empty');
     }
+    final cleanName = trimmed.length > 50 ? trimmed.substring(0, 50) : trimmed;
 
-    final globalId = SyncIds.uuidV7();
-    final hlc = (await attachedDatabase.nextHlc()).pack();
-    return into(tags).insert(
-      TagsCompanion.insert(
-        name: cleanName,
-        color: Value(color),
-        globalId: Value(globalId),
-        updatedHlc: Value(hlc),
-      ),
-    );
+    return transaction(() async {
+      final existing =
+          await (select(tags)
+                ..where((t) => t.name.lower().equals(cleanName.toLowerCase()))
+                ..limit(1))
+              .getSingleOrNull();
+
+      if (existing != null) {
+        return existing.id;
+      }
+
+      final globalId = SyncIds.uuidV7();
+      final hlc = (await attachedDatabase.nextHlc()).pack();
+      return into(tags).insert(
+        TagsCompanion.insert(
+          name: cleanName,
+          color: Value(color),
+          globalId: Value(globalId),
+          updatedHlc: Value(hlc),
+        ),
+      );
+    });
   }
 
   Future<bool> deleteTag(int tagId) {
@@ -62,18 +69,51 @@ class TagsDao extends DatabaseAccessor<AppDatabase> with _$TagsDaoMixin {
 
   Future<void> setCardTags(int cardId, List<int> tagIds) async {
     await transaction(() async {
-      await (delete(cardTags)..where((t) => t.cardId.equals(cardId))).go();
-      if (tagIds.isEmpty) return;
+      final existingRows = await (select(
+        cardTags,
+      )..where((t) => t.cardId.equals(cardId))).get();
+      final existingIds = {for (final r in existingRows) r.tagId};
+      final desiredIds = tagIds.toSet();
+
+      final toRemove = existingIds.difference(desiredIds);
+      final toAdd = desiredIds.difference(existingIds);
+
+      if (toRemove.isNotEmpty) {
+        final removeRows = existingRows
+            .where((r) => toRemove.contains(r.tagId))
+            .toList();
+        final tombstoneHlc = (await attachedDatabase.nextHlc()).pack();
+        for (final row in removeRows) {
+          if (row.cardGlobalId.isNotEmpty && row.tagGlobalId.isNotEmpty) {
+            await attachedDatabase
+                .into(attachedDatabase.syncTombstones)
+                .insertOnConflictUpdate(
+                  SyncTombstonesCompanion(
+                    globalId: Value('${row.cardGlobalId}:${row.tagGlobalId}'),
+                    deletedHlc: Value(tombstoneHlc),
+                    entityType: const Value(3),
+                  ),
+                );
+          }
+        }
+        await (delete(cardTags)..where(
+              (t) => t.cardId.equals(cardId) & t.tagId.isIn(toRemove.toList()),
+            ))
+            .go();
+      }
+      if (toAdd.isEmpty) return;
+
       final card = await (select(
         cards,
       )..where((t) => t.id.equals(cardId))).getSingleOrNull();
       final tagRows = await (select(
         tags,
-      )..where((t) => t.id.isIn(tagIds))).get();
+      )..where((t) => t.id.isIn(toAdd.toList()))).get();
       final tagGlobalById = {for (final t in tagRows) t.id: t.globalId};
-      for (final tagId in tagIds) {
-        final hlc = (await attachedDatabase.nextHlc()).pack();
-        await into(cardTags).insert(
+      final hlc = (await attachedDatabase.nextHlc()).pack();
+
+      final companions = [
+        for (final tagId in toAdd)
           CardTagsCompanion.insert(
             cardId: cardId,
             tagId: tagId,
@@ -81,9 +121,10 @@ class TagsDao extends DatabaseAccessor<AppDatabase> with _$TagsDaoMixin {
             tagGlobalId: Value(tagGlobalById[tagId] ?? ''),
             updatedHlc: Value(hlc),
           ),
-          mode: InsertMode.insertOrIgnore,
-        );
-      }
+      ];
+      await batch((b) {
+        b.insertAll(cardTags, companions, mode: InsertMode.insertOrIgnore);
+      });
     });
   }
 

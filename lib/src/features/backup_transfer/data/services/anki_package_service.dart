@@ -4,17 +4,32 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 import '../../../../core/database/app_database.dart';
+import '../../../../core/database/database_provider.dart';
+import '../../../../core/sync/sync_ids.dart';
 import '../../domain/models/anki_models.dart';
 import '../../domain/services/anki_html_sanitizer.dart';
 import '../../../media/data/services/media_service.dart';
 
+final ankiPackageServiceProvider = Provider<AnkiPackageService>(
+  (ref) => AnkiPackageService(
+    ref.watch(databaseProvider),
+    mediaService: ref.watch(mediaServiceProvider),
+  ),
+);
+
 /// Service responsible for importing Anki packages (.apkg) into Repetita.
 class AnkiPackageService {
   const AnkiPackageService(this.db, {this.mediaService});
+
+  static const int maxArchiveEntries = 10000;
+  static const int maxSqliteBytes = 100 * 1024 * 1024; // 100 MB
+  static const int maxMediaFileBytes = 25 * 1024 * 1024; // 25 MB
+  static const int maxTotalExtractedBytes = 500 * 1024 * 1024; // 500 MB
 
   final AppDatabase db;
   final MediaService? mediaService;
@@ -34,12 +49,33 @@ class AnkiPackageService {
       throw FormatException('Failed to decompress .apkg archive: $e');
     }
 
-    ArchiveFile? sqliteEntry;
+    if (archive.length > maxArchiveEntries) {
+      throw const FormatException(
+        'Anki package exceeds maximum allowed file count.',
+      );
+    }
+
+    ArchiveFile? anki21Entry;
+    ArchiveFile? anki2Entry;
     ArchiveFile? mediaEntry;
     final mediaNumberedFiles = <String, ArchiveFile>{};
+    int declaredTotalBytes = 0;
     for (final file in archive) {
-      if (file.name == 'collection.anki2' || file.name == 'collection.anki21') {
-        sqliteEntry ??= file;
+      if (file.size < 0 || file.size > maxTotalExtractedBytes) {
+        throw const FormatException(
+          'Anki package contains an entry exceeding safe size limits.',
+        );
+      }
+      declaredTotalBytes += file.size;
+      if (declaredTotalBytes > maxTotalExtractedBytes) {
+        throw const FormatException(
+          'Anki package exceeds maximum allowed decompressed size.',
+        );
+      }
+      if (file.name == 'collection.anki21') {
+        anki21Entry = file;
+      } else if (file.name == 'collection.anki2') {
+        anki2Entry = file;
       } else if (file.name == 'media') {
         mediaEntry = file;
       } else {
@@ -47,6 +83,8 @@ class AnkiPackageService {
       }
     }
 
+    // Prefer Anki 2.1 database over Anki 2.0 stub when both exist
+    final sqliteEntry = anki21Entry ?? anki2Entry;
     if (sqliteEntry == null) {
       throw const FormatException(
         'Invalid Anki package: collection.anki2 SQLite database not found.',
@@ -55,67 +93,124 @@ class AnkiPackageService {
 
     final tempDir = Directory.systemTemp.createTempSync('repetita_anki_');
     final tempDbFile = File(p.join(tempDir.path, 'collection.anki2'));
+    final writtenMediaFiles = <File>[];
 
     try {
       final content = sqliteEntry.content as List<int>;
+      if (content.length > maxSqliteBytes) {
+        throw const FormatException(
+          'Anki collection database exceeds maximum allowed size.',
+        );
+      }
       await tempDbFile.writeAsBytes(content);
 
-      if (mediaService != null && mediaEntry != null) {
-        await mediaService!.getMediaDirectory();
-        try {
-          final mediaJson = mediaEntry.content is String
-              ? mediaEntry.content as String
-              : utf8.decode(mediaEntry.content as List<int>);
-          final mediaMap = jsonDecode(mediaJson) as Map<String, dynamic>;
-          for (final entry in mediaMap.entries) {
-            final numberedName = entry.key;
-            final rawTarget = entry.value;
-            if (rawTarget is! String) continue;
-            final targetName = p.posix.basename(
-              rawTarget.replaceAll(r'\', '/'),
-            );
-            if (targetName.isEmpty || targetName == '.' || targetName == '..') {
-              continue;
-            }
-            final fileEntry = mediaNumberedFiles[numberedName];
-            if (fileEntry != null) {
-              final bytes = Uint8List.fromList(fileEntry.content as List<int>);
-              final checksum = mediaService!.computeChecksum(bytes);
-              final targetFile = mediaService!.getMediaFile(targetName);
-              if (!targetFile.existsSync()) {
-                await targetFile.writeAsBytes(bytes);
-              }
-
-              final existing = await mediaService!.mediaDao.getMediaByChecksum(
-                checksum,
-              );
-              if (existing == null) {
-                await mediaService!.mediaDao.insertMedia(
-                  MediaCompanion.insert(
-                    fileName: targetName,
-                    checksum: checksum,
-                    sizeBytes: bytes.length,
-                  ),
-                );
-              }
-            }
-          }
-        } on FormatException catch (e) {
-          debugPrint('Malformed Anki media map skipped: $e');
-        }
-      }
-
-      return await _processAnkiDatabase(
+      // Parse and validate Anki DB FIRST before writing any media files or DB rows
+      final result = await _processAnkiDatabase(
         tempDbFile.path,
         targetDeckId: targetDeckId,
         now: now,
       );
+
+      // Extract media only after collection DB succeeded
+      if (mediaService != null && mediaEntry != null) {
+        await _extractAnkiMedia(
+          mediaEntry: mediaEntry,
+          mediaNumberedFiles: mediaNumberedFiles,
+          alreadyExtractedBytes: content.length,
+          writtenMediaFiles: writtenMediaFiles,
+        );
+      }
+
+      return result;
+    } catch (_) {
+      for (final file in writtenMediaFiles) {
+        try {
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
+      }
+      rethrow;
     } finally {
       try {
-        if (tempDir.existsSync()) {
-          tempDir.deleteSync(recursive: true);
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
         }
       } catch (_) {}
+    }
+  }
+
+  Future<void> _extractAnkiMedia({
+    required ArchiveFile mediaEntry,
+    required Map<String, ArchiveFile> mediaNumberedFiles,
+    required int alreadyExtractedBytes,
+    required List<File> writtenMediaFiles,
+  }) async {
+    await mediaService!.getMediaDirectory();
+    try {
+      final mediaJson = mediaEntry.content is String
+          ? mediaEntry.content as String
+          : utf8.decode(mediaEntry.content as List<int>);
+      final decoded = jsonDecode(mediaJson);
+      if (decoded is! Map<String, dynamic>) return;
+
+      final existingMediaRows = await db.select(db.media).get();
+      final existingChecksums = {for (final m in existingMediaRows) m.checksum};
+      final newMediaCompanions = <MediaCompanion>[];
+      int totalBytes = alreadyExtractedBytes;
+
+      for (final entry in decoded.entries) {
+        final numberedName = entry.key;
+        final rawTarget = entry.value;
+        if (rawTarget is! String) continue;
+        final rawBase = p.posix.basename(rawTarget.replaceAll(r'\', '/'));
+        final String targetName;
+        try {
+          targetName = MediaService.sanitizeMediaReference(rawBase);
+        } on ArgumentError {
+          continue;
+        }
+        final fileEntry = mediaNumberedFiles[numberedName];
+        if (fileEntry == null) continue;
+
+        final rawBytes = fileEntry.content as List<int>;
+        if (rawBytes.length > maxMediaFileBytes) {
+          throw const FormatException(
+            'Anki media entry exceeds maximum allowed file size.',
+          );
+        }
+        totalBytes += rawBytes.length;
+        if (totalBytes > maxTotalExtractedBytes) {
+          throw const FormatException(
+            'Anki package exceeds maximum allowed total extracted size.',
+          );
+        }
+
+        final fileBytes = Uint8List.fromList(rawBytes);
+        final checksum = mediaService!.computeChecksum(fileBytes);
+        final targetFile = mediaService!.getMediaFile(targetName);
+        if (!await targetFile.exists()) {
+          await targetFile.writeAsBytes(fileBytes);
+          writtenMediaFiles.add(targetFile);
+        }
+
+        if (existingChecksums.add(checksum)) {
+          newMediaCompanions.add(
+            MediaCompanion.insert(
+              fileName: targetName,
+              checksum: checksum,
+              sizeBytes: fileBytes.length,
+            ),
+          );
+        }
+      }
+
+      if (newMediaCompanions.isNotEmpty) {
+        await db.batch((batch) {
+          batch.insertAll(db.media, newMediaCompanions);
+        });
+      }
+    } on FormatException catch (e) {
+      if (e.message.contains('exceeds maximum')) rethrow;
+      debugPrint('Malformed Anki media map skipped: $e');
     }
   }
 
@@ -149,8 +244,9 @@ class AnkiPackageService {
       final noteRows = ankiDb.select('SELECT id, mid, tags, flds FROM notes');
       final notesMap = <int, AnkiRawNote>{};
       for (final row in noteRows) {
-        final id = row['id'] as int;
-        final mid = row['mid'] as int;
+        final id = (row['id'] as num?)?.toInt();
+        final mid = (row['mid'] as num?)?.toInt();
+        if (id == null || mid == null) continue;
         final tagsStr = row['tags'] as String? ?? '';
         final fldsStr = row['flds'] as String? ?? '';
 
@@ -178,9 +274,13 @@ class AnkiPackageService {
 
       if (cardRows.isNotEmpty) {
         for (final row in cardRows) {
-          final nid = row['nid'] as int;
-          final did = row['did'] as int;
-          final ord = row['ord'] as int;
+          final nid = (row['nid'] as num?)?.toInt();
+          final did = (row['did'] as num?)?.toInt() ?? 1;
+          final ord = (row['ord'] as num?)?.toInt() ?? 0;
+          if (nid == null) {
+            skipped++;
+            continue;
+          }
           final factor = (row['factor'] as num?)?.toInt() ?? 2500;
           final ef = factor > 0 ? (factor / 1000.0) : 2.5;
 
@@ -348,11 +448,15 @@ class AnkiPackageService {
       return null;
     }
 
-    // Resolve clean deck name
+    // Resolve clean deck name (clamped to Decks.name max length 100)
     String deckName = decks[did] ?? 'Anki Deck';
     // Replace Anki's hierarchy separator :: with -
     deckName = deckName.replaceAll('::', ' - ').trim();
     if (deckName.isEmpty) deckName = 'Anki Deck';
+    if (deckName.length > 100) {
+      deckName = deckName.substring(0, 100).trimRight();
+      if (deckName.isEmpty) deckName = 'Anki Deck';
+    }
 
     return AnkiParsedCard(
       front: cleanFront.isNotEmpty ? cleanFront : cleanBack,
@@ -437,32 +541,110 @@ class AnkiPackageService {
         }
       }
 
-      // 3. Insert cards and link tags
-      int cardsImported = 0;
+      // 3. Batch insert cards and link tags (eliminates N+1 queries)
+      final hlcStr = (await db.nextHlc(effectiveNow)).pack();
+      final deckGlobalIds = <int, String>{};
+      final allDecksNow = await db.select(db.decks).get();
+      for (final d in allDecksNow) {
+        deckGlobalIds[d.id] = d.globalId;
+      }
+      final tagGlobalIds = <int, String>{};
+      final allTagsNow = await db.select(db.tags).get();
+      for (final t in allTagsNow) {
+        tagGlobalIds[t.id] = t.globalId;
+      }
+
+      final cardGlobalIds = <String>[];
+      final cardCompanions = <CardsCompanion>[];
       for (final card in cards) {
         final deckId = deckIdMap[card.deckName]!;
-        final cardId = await db.cardsDao.createCard(
-          deckId: deckId,
-          front: card.front,
-          back: card.back,
-          clozeIndex: card.clozeIndex,
-          noteId: card.noteId,
-          easinessFactor: card.easinessFactor,
-          now: effectiveNow,
+        final globalId = SyncIds.uuidV7();
+        cardGlobalIds.add(globalId);
+        cardCompanions.add(
+          CardsCompanion.insert(
+            deckId: deckId,
+            deckGlobalId: Value(deckGlobalIds[deckId] ?? ''),
+            front: card.front,
+            back: card.back,
+            clozeIndex: Value(card.clozeIndex),
+            noteId: Value(card.noteId),
+            easinessFactor: Value(card.easinessFactor),
+            due: effectiveNow,
+            createdAt: Value(effectiveNow),
+            globalId: Value(globalId),
+            contentHlc: Value(hlcStr),
+            scheduleHlc: Value(hlcStr),
+          ),
         );
-        cardsImported++;
+      }
 
-        for (final tag in card.tags) {
-          final tagId = tagIdMap[tag];
-          if (tagId != null) {
-            await db.tagsDao.addTagToCard(cardId, tagId);
+      if (cardCompanions.isNotEmpty) {
+        await db.batch((batch) {
+          batch.insertAll(db.cards, cardCompanions);
+        });
+      }
+
+      // Resolve inserted card IDs by globalId in chunks and batch-insert CardTags
+      final hasAnyTags = cards.any((c) => c.tags.isNotEmpty);
+      if (hasAnyTags && cardGlobalIds.isNotEmpty) {
+        final globalIdToCardId = <String, int>{};
+        const chunkSize = 500;
+        for (var i = 0; i < cardGlobalIds.length; i += chunkSize) {
+          final end = (i + chunkSize > cardGlobalIds.length)
+              ? cardGlobalIds.length
+              : i + chunkSize;
+          final chunk = cardGlobalIds.sublist(i, end);
+          final rows =
+              await (db.selectOnly(db.cards)
+                    ..addColumns([db.cards.id, db.cards.globalId])
+                    ..where(db.cards.globalId.isIn(chunk)))
+                  .get();
+          for (final row in rows) {
+            final cid = row.read(db.cards.id);
+            final gid = row.read(db.cards.globalId);
+            if (cid != null && gid != null) {
+              globalIdToCardId[gid] = cid;
+            }
           }
+        }
+
+        final cardTagCompanions = <CardTagsCompanion>[];
+        for (var i = 0; i < cards.length; i++) {
+          final card = cards[i];
+          if (card.tags.isEmpty) continue;
+          final cGlobalId = cardGlobalIds[i];
+          final cardId = globalIdToCardId[cGlobalId];
+          if (cardId == null) continue;
+          for (final tag in card.tags) {
+            final tagId = tagIdMap[tag];
+            if (tagId != null) {
+              cardTagCompanions.add(
+                CardTagsCompanion.insert(
+                  cardId: cardId,
+                  tagId: tagId,
+                  cardGlobalId: Value(cGlobalId),
+                  tagGlobalId: Value(tagGlobalIds[tagId] ?? ''),
+                  updatedHlc: Value(hlcStr),
+                ),
+              );
+            }
+          }
+        }
+
+        if (cardTagCompanions.isNotEmpty) {
+          await db.batch((batch) {
+            batch.insertAll(
+              db.cardTags,
+              cardTagCompanions,
+              mode: InsertMode.insertOrIgnore,
+            );
+          });
         }
       }
 
       return AnkiImportResult(
         decksCreated: decksCreated,
-        cardsImported: cardsImported,
+        cardsImported: cardCompanions.length,
         tagsCreated: tagsCreated,
         skippedCount: skippedCount,
         deckNames: usedDeckNames.toList()..sort(),

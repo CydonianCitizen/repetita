@@ -13,6 +13,7 @@ class RepetitaApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final currentLocale = ref.watch(localeControllerProvider);
     final themeMode = ref.watch(themeModeControllerProvider);
+    ref.watch(refreshRateControllerProvider);
 
     return MaterialApp(
       title: 'repetita',

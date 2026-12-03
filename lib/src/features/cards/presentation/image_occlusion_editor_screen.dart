@@ -15,13 +15,11 @@ class ImageOcclusionEditorScreen extends ConsumerStatefulWidget {
     required this.deckId,
     required this.mediaReference,
     this.initialBoxes,
-    this.initialBackNotes,
   });
 
   final int deckId;
   final String mediaReference;
   final List<ImageOcclusionBox>? initialBoxes;
-  final String? initialBackNotes;
 
   @override
   ConsumerState<ImageOcclusionEditorScreen> createState() =>
@@ -35,7 +33,6 @@ class _ImageOcclusionEditorScreenState
   Offset? _dragStart;
   Rect? _currentDragRect;
   late final TextEditingController _labelController;
-  late final TextEditingController _notesController;
   bool _isSaving = false;
 
   @override
@@ -43,13 +40,11 @@ class _ImageOcclusionEditorScreenState
     super.initState();
     _boxes = List.of(widget.initialBoxes ?? []);
     _labelController = TextEditingController();
-    _notesController = TextEditingController(text: widget.initialBackNotes);
   }
 
   @override
   void dispose() {
     _labelController.dispose();
-    _notesController.dispose();
     super.dispose();
   }
 
@@ -188,7 +183,7 @@ class _ImageOcclusionEditorScreenState
           .createImageOcclusionCards(
             mediaReference: widget.mediaReference,
             boxes: _boxes,
-            backNotes: _notesController.text.trim(),
+            backNotes: '',
           );
 
       if (mounted) {

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 /// Represents an occlusion mask rectangle positioned over an image using relative coordinates [0.0, 1.0].
 class ImageOcclusionBox {
   const ImageOcclusionBox({
@@ -29,30 +27,28 @@ class ImageOcclusionBox {
   /// Optional label or answer hint for this specific occlusion box
   final String? label;
 
+  static double _safeUnit(double value) =>
+      value.isFinite ? value.clamp(0.0, 1.0) : 0.0;
+
   Map<String, dynamic> toMap() => {
     'id': id,
-    'x': double.parse(x.toStringAsFixed(4)),
-    'y': double.parse(y.toStringAsFixed(4)),
-    'w': double.parse(width.toStringAsFixed(4)),
-    'h': double.parse(height.toStringAsFixed(4)),
+    'x': double.parse(_safeUnit(x).toStringAsFixed(4)),
+    'y': double.parse(_safeUnit(y).toStringAsFixed(4)),
+    'w': double.parse(_safeUnit(width).toStringAsFixed(4)),
+    'h': double.parse(_safeUnit(height).toStringAsFixed(4)),
     if (label != null && label!.trim().isNotEmpty) 'label': label!.trim(),
   };
 
   factory ImageOcclusionBox.fromMap(Map<String, dynamic> map) {
     return ImageOcclusionBox(
       id: map['id']?.toString() ?? '',
-      x: (map['x'] as num?)?.toDouble() ?? 0.0,
-      y: (map['y'] as num?)?.toDouble() ?? 0.0,
-      width: (map['w'] as num?)?.toDouble() ?? 0.0,
-      height: (map['h'] as num?)?.toDouble() ?? 0.0,
+      x: _safeUnit((map['x'] as num?)?.toDouble() ?? 0.0),
+      y: _safeUnit((map['y'] as num?)?.toDouble() ?? 0.0),
+      width: _safeUnit((map['w'] as num?)?.toDouble() ?? 0.0),
+      height: _safeUnit((map['h'] as num?)?.toDouble() ?? 0.0),
       label: map['label'] as String?,
     );
   }
-
-  String toJson() => jsonEncode(toMap());
-
-  factory ImageOcclusionBox.fromJson(String source) =>
-      ImageOcclusionBox.fromMap(jsonDecode(source) as Map<String, dynamic>);
 
   ImageOcclusionBox copyWith({
     String? id,

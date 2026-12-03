@@ -3,9 +3,15 @@ import 'dart:convert';
 import 'package:csv/csv.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../../core/database/database_provider.dart';
 import '../../domain/models/backup_payload.dart';
+
+final backupServiceProvider = Provider<BackupService>(
+  (ref) => BackupService(ref.watch(databaseProvider)),
+);
 
 String _encodeJsonPayload(Map<String, dynamic> json) =>
     const JsonEncoder.withIndent('  ').convert(json);
@@ -87,28 +93,46 @@ class BackupService {
         await db.delete(db.reviewLogs).go();
         await db.delete(db.cards).go();
         await db.delete(db.decks).go();
+        await db.delete(db.syncTombstones).go();
+        await db.delete(db.syncPeerCursors).go();
 
-        final validDeckIds = payload.decks.map((d) => d.id).toSet();
+        final uniqueDecks = <int, Deck>{};
+        for (final d in payload.decks) {
+          uniqueDecks.putIfAbsent(d.id, () => d);
+        }
+        final validDeckIds = uniqueDecks.keys.toSet();
         final deckCompanions = [
-          for (final d in payload.decks) d.toCompanion(false),
+          for (final d in uniqueDecks.values) d.toCompanion(false),
         ];
 
-        final validCards = payload.cards
-            .where((c) => validDeckIds.contains(c.deckId))
-            .toList();
-        final validCardIds = validCards.map((c) => c.id).toSet();
+        final uniqueCards = <int, Card>{};
+        for (final c in payload.cards) {
+          if (validDeckIds.contains(c.deckId)) {
+            uniqueCards.putIfAbsent(c.id, () => c);
+          }
+        }
+        final validCardIds = uniqueCards.keys.toSet();
         final cardCompanions = [
-          for (final c in validCards) c.toCompanion(false),
+          for (final c in uniqueCards.values) c.toCompanion(false),
         ];
 
-        final validLogs = payload.reviewLogs
-            .where((l) => validCardIds.contains(l.cardId))
-            .toList();
-        final logCompanions = [for (final l in validLogs) l.toCompanion(false)];
+        final uniqueLogs = <int, ReviewLog>{};
+        for (final l in payload.reviewLogs) {
+          if (validCardIds.contains(l.cardId)) {
+            uniqueLogs.putIfAbsent(l.id, () => l);
+          }
+        }
+        final logCompanions = [
+          for (final l in uniqueLogs.values) l.toCompanion(false),
+        ];
 
-        final validTagIds = payload.tags.map((t) => t.id).toSet();
+        final uniqueTags = <int, Tag>{};
+        for (final t in payload.tags) {
+          uniqueTags.putIfAbsent(t.id, () => t);
+        }
+        final validTagIds = uniqueTags.keys.toSet();
         final tagCompanions = [
-          for (final t in payload.tags) t.toCompanion(false),
+          for (final t in uniqueTags.values) t.toCompanion(false),
         ];
 
         final cardTagCompanions = [
@@ -175,6 +199,7 @@ class BackupService {
           final assignedDeck = deck.copyWith(id: assignedId);
           newDeckCompanions.add(assignedDeck.toCompanion(false));
           existingDecksById[assignedId] = assignedDeck;
+          existingDecksByName[assignedDeck.name] = assignedDeck;
         }
       }
 
@@ -227,6 +252,7 @@ class BackupService {
         }
       }
 
+      final existingLogsById = {for (final l in existingLogs) l.id: l};
       final existingLogsByKey = {
         for (final l in existingLogs)
           '${l.cardId}__${l.reviewedAt.toUtc().millisecondsSinceEpoch}': l,
@@ -248,12 +274,17 @@ class BackupService {
         }
 
         final int assignedId;
-        if (nextLogId <= log.id) nextLogId = log.id + 1;
-        assignedId = nextLogId++;
+        if (!existingLogsById.containsKey(log.id)) {
+          assignedId = log.id;
+          if (assignedId >= nextLogId) nextLogId = assignedId + 1;
+        } else {
+          assignedId = nextLogId++;
+        }
 
         final assignedLog = log.copyWith(id: assignedId, cardId: targetCardId);
         newLogCompanions.add(assignedLog.toCompanion(false));
         existingLogsByKey[logKey] = assignedLog;
+        existingLogsById[assignedId] = assignedLog;
       }
 
       final existingTagsByName = {for (final t in existingTags) t.name: t};
@@ -328,6 +359,21 @@ class BackupService {
     });
   }
 
+  static String _sanitizeCsvCell(String value) {
+    if (value.isEmpty) return value;
+    final first = value.codeUnitAt(0);
+    // Neutralize CSV formula injection (=, +, -, @, \t, \r)
+    if (first == 0x3D ||
+        first == 0x2B ||
+        first == 0x2D ||
+        first == 0x40 ||
+        first == 0x09 ||
+        first == 0x0D) {
+      return "'$value";
+    }
+    return value;
+  }
+
   Future<String> exportCardsToCsv({int? deckId}) async {
     final query = db.select(db.cards).join([
       innerJoin(db.decks, db.decks.id.equalsExp(db.cards.deckId)),
@@ -342,9 +388,9 @@ class BackupService {
       ['Front', 'Back', 'DeckName'],
       for (final row in rows)
         [
-          row.readTable(db.cards).front,
-          row.readTable(db.cards).back,
-          row.readTable(db.decks).name,
+          _sanitizeCsvCell(row.readTable(db.cards).front),
+          _sanitizeCsvCell(row.readTable(db.cards).back),
+          _sanitizeCsvCell(row.readTable(db.decks).name),
         ],
     ];
 
@@ -359,6 +405,13 @@ class BackupService {
     required int targetDeckId,
     DateTime? now,
   }) async {
+    final targetDeck = await (db.select(
+      db.decks,
+    )..where((d) => d.id.equals(targetDeckId))).getSingleOrNull();
+    if (targetDeck == null) {
+      throw ArgumentError('Target deck with ID $targetDeckId not found.');
+    }
+
     final parsedRows = csvString.length < _offloadThresholdChars
         ? _decodeCsvRows(csvString)
         : await compute(_decodeCsvRows, csvString);

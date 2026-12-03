@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/l10n/generated/app_localizations.dart';
@@ -101,11 +102,15 @@ class LicenseDialog extends ConsumerWidget {
       actions: [
         TextButton(
           onPressed: () {
+            const url =
+                'https://github.com/CydonianCitizen/Repetita/blob/main/LICENSE';
+            final messenger = ScaffoldMessenger.of(context);
+            Clipboard.setData(const ClipboardData(text: url));
             Navigator.of(context).pop();
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
+            messenger.showSnackBar(
+              SnackBar(
                 content: Text(
-                  'License: https://github.com/CydonianCitizen/Repetita/blob/main/LICENSE',
+                  l10n?.copiedToClipboard ?? 'License URL copied: $url',
                 ),
                 behavior: SnackBarBehavior.floating,
               ),

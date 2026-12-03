@@ -10,16 +10,9 @@ import '../../domain/haptic_intensity.dart';
 import '../../domain/refresh_rate_preference.dart';
 import '../../domain/srs_algorithm.dart';
 
-const _refreshRateService = DisplayRefreshRateService();
-
-class SrsAlgorithmController extends EnumSettingNotifier<SrsAlgorithm> {
-  SrsAlgorithmController()
-    : super(
-        'app_srs_algorithm',
-        defaultValue: SrsAlgorithm.fsrs,
-        values: SrsAlgorithm.values,
-      );
-}
+final displayRefreshRateServiceProvider = Provider<DisplayRefreshRateService>(
+  (ref) => const DisplayRefreshRateService(),
+);
 
 final animationLevelControllerProvider =
     NotifierProvider<EnumSettingNotifier<AnimationLevel>, AnimationLevel>(
@@ -59,17 +52,34 @@ final refreshRateControllerProvider =
       EnumSettingNotifier<RefreshRatePreference>,
       RefreshRatePreference
     >(
-      () => EnumSettingNotifier(
+      () => _RefreshRateSettingNotifier(),
+    );
+
+class _RefreshRateSettingNotifier
+    extends EnumSettingNotifier<RefreshRatePreference> {
+  _RefreshRateSettingNotifier()
+    : super(
         'app_refresh_rate',
         defaultValue: RefreshRatePreference.system,
         values: RefreshRatePreference.values,
-        onChanged: _refreshRateService.setRefreshRate,
-      ),
-    );
+      );
+
+  @override
+  Future<void> setValue(RefreshRatePreference value) async {
+    await super.setValue(value);
+    if (ref.mounted) {
+      await ref.read(displayRefreshRateServiceProvider).setRefreshRate(value);
+    }
+  }
+}
 
 final srsAlgorithmControllerProvider =
-    NotifierProvider<SrsAlgorithmController, SrsAlgorithm>(
-      SrsAlgorithmController.new,
+    NotifierProvider<EnumSettingNotifier<SrsAlgorithm>, SrsAlgorithm>(
+      () => EnumSettingNotifier(
+        'app_srs_algorithm',
+        defaultValue: SrsAlgorithm.fsrs,
+        values: SrsAlgorithm.values,
+      ),
     );
 
 final themeModeControllerProvider =

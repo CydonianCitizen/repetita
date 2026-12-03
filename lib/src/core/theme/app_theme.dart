@@ -4,11 +4,13 @@ import 'font_theme.dart';
 import 'material_theme.dart';
 
 abstract final class AppTheme {
-  static ThemeData get lightTheme => _buildTheme(MaterialTheme.lightScheme());
+  static final ThemeData lightTheme = _buildTheme(MaterialTheme.lightScheme());
 
-  static ThemeData get darkTheme => _buildTheme(MaterialTheme.darkScheme());
+  static final ThemeData darkTheme = _buildTheme(MaterialTheme.darkScheme());
 
-  static ThemeData get amoledTheme => _buildTheme(MaterialTheme.amoledScheme());
+  static final ThemeData amoledTheme = _buildTheme(
+    MaterialTheme.amoledScheme(),
+  );
 
   static ThemeData _buildTheme(ColorScheme colorScheme) {
     final textTheme = createAppTextTheme(brightness: colorScheme.brightness);

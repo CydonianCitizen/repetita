@@ -30,24 +30,46 @@ class ImageOcclusionData {
 class ImageOcclusionParser {
   const ImageOcclusionParser._();
 
-  static final RegExp ioRegex = RegExp(
-    r'\{\{io::(.+?)::(.+?)::(.+?)\}\}',
-    dotAll: true,
-  );
+  static ({String mediaRef, String activeBoxId, String rawPayload})? _extractRawParts(
+    String text,
+  ) {
+    final start = text.indexOf('{{io::');
+    if (start == -1) return null;
+    final bodyStart = start + 6;
+    final end = text.indexOf('}}', bodyStart);
+    if (end == -1) return null;
 
-  /// Checks if [text] conforms to an Image Occlusion card syntax.
+    final firstSep = text.indexOf('::', bodyStart);
+    if (firstSep == -1 || firstSep >= end) return null;
+    final secondSep = text.indexOf('::', firstSep + 2);
+    if (secondSep == -1 || secondSep >= end) return null;
+
+    final mediaRef = text.substring(bodyStart, firstSep);
+    final activeBoxId = text.substring(firstSep + 2, secondSep);
+    final rawPayload = text.substring(secondSep + 2, end).trim();
+    if (mediaRef.isEmpty || activeBoxId.isEmpty || rawPayload.isEmpty) {
+      return null;
+    }
+    return (
+      mediaRef: mediaRef,
+      activeBoxId: activeBoxId,
+      rawPayload: rawPayload,
+    );
+  }
+
+  /// Checks if [text] conforms to an Image Occlusion card syntax in O(N) time.
   static bool isImageOcclusion(String text) {
-    return ioRegex.hasMatch(text);
+    return _extractRawParts(text) != null;
   }
 
   /// Parses Image Occlusion data from [text], returning `null` if invalid.
   static ImageOcclusionData? parse(String text) {
-    final match = ioRegex.firstMatch(text);
-    if (match == null) return null;
+    final parts = _extractRawParts(text);
+    if (parts == null) return null;
 
-    final mediaRef = match.group(1)!;
-    final activeBoxId = match.group(2)!;
-    final rawPayload = match.group(3)!.trim();
+    final mediaRef = parts.mediaRef;
+    final activeBoxId = parts.activeBoxId;
+    final rawPayload = parts.rawPayload;
 
     try {
       List<dynamic> list;

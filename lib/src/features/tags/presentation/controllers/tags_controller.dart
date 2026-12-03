@@ -32,11 +32,16 @@ final deckTagsProvider = StreamProvider.autoDispose
       return dao.watchTagsForDeck(deckId);
     });
 
-final deckTagFilterProvider = NotifierProvider.autoDispose<DeckTagFilter, int?>(
-  DeckTagFilter.new,
-);
+final deckTagFilterProvider =
+    NotifierProvider.autoDispose.family<DeckTagFilter, int?, int>(
+      DeckTagFilter.new,
+    );
 
 class DeckTagFilter extends Notifier<int?> {
+  DeckTagFilter(this.deckId);
+
+  final int deckId;
+
   @override
   int? build() => null;
 
@@ -58,5 +63,6 @@ final distinctDeckTagsProvider = Provider.autoDispose.family<List<Tag>, int>((
       unique[tag.id] = tag;
     }
   }
-  return unique.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+  return unique.values.toList()
+    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 });

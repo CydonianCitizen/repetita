@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// Result summary of an Anki package import operation.
 class AnkiImportResult {
   const AnkiImportResult({
@@ -22,11 +24,17 @@ class AnkiImportResult {
           decksCreated == other.decksCreated &&
           cardsImported == other.cardsImported &&
           tagsCreated == other.tagsCreated &&
-          skippedCount == other.skippedCount;
+          skippedCount == other.skippedCount &&
+          listEquals(deckNames, other.deckNames);
 
   @override
-  int get hashCode =>
-      Object.hash(decksCreated, cardsImported, tagsCreated, skippedCount);
+  int get hashCode => Object.hash(
+    decksCreated,
+    cardsImported,
+    tagsCreated,
+    skippedCount,
+    Object.hashAll(deckNames),
+  );
 
   @override
   String toString() =>
@@ -80,23 +88,6 @@ class AnkiRawNote {
   final int modelId;
   final List<String> fields;
   final List<String> tags;
-}
-
-/// Raw card record extracted from Anki collection database.
-class AnkiRawCard {
-  const AnkiRawCard({
-    required this.id,
-    required this.noteId,
-    required this.deckId,
-    required this.ord,
-    this.factor = 2500,
-  });
-
-  final int id;
-  final int noteId;
-  final int deckId;
-  final int ord;
-  final int factor;
 }
 
 /// Synthesized card ready for insertion into Repetita database.

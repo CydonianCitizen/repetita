@@ -61,6 +61,7 @@ class FsrsOptimizerController extends _$FsrsOptimizerController {
 
     final statsDao = ref.read(statsDaoProvider);
     final histories = await statsDao.getCardReviewHistories();
+    if (!ref.mounted) return null;
 
     if (histories.isEmpty) {
       state = AsyncData(
@@ -120,7 +121,8 @@ class FsrsOptimizerController extends _$FsrsOptimizerController {
     await ref
         .read(fsrsParametersControllerProvider.notifier)
         .resetWeightsToDefault();
+    if (!ref.mounted) return;
     final current = state.value ?? const FsrsOptimizerState();
-    state = AsyncData(current.copyWith(lastResult: null));
+    state = AsyncData(current.copyWith(lastResult: null, error: null));
   }
 }

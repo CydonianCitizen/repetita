@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/l10n/generated/app_localizations.dart';
 
@@ -189,8 +188,8 @@ class ReviewHeatmapWidget extends StatelessWidget {
                                 );
                               }
 
-                              final dateStr = DateFormat('yyyy-MM-dd')
-                                  .format(cellDate);
+                              final dateStr =
+                                  '${cellDate.year}-${cellDate.month.toString().padLeft(2, '0')}-${cellDate.day.toString().padLeft(2, '0')}';
                               final tooltip =
                                   l10n?.heatmapReviewTooltip(count, dateStr) ??
                                   (count == 1

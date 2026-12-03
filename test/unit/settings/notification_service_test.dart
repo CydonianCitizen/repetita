@@ -30,6 +30,8 @@ class _FakeFailingNotificationService extends NotificationService {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('ReminderSettings Unit Tests', () {
     test('defaults and formattedTime format properly', () {
       const defaultSettings = ReminderSettings();
@@ -51,18 +53,19 @@ void main() {
   });
 
   group('NotificationService Unit Tests', () {
-    test('initializes and methods execute returning boolean status', () async {
+    test('initializes and methods return false safely when platform plugin is unavailable', () async {
       final service = NotificationService();
-      // Should not throw in headless / unit test environment
+      // Must not throw and must honestly report false (never fake success)
+      // when the native notification platform implementation is uninitialized.
       final initSuccess = await service.initialize();
-      expect(initSuccess, isTrue);
+      expect(initSuccess, isFalse);
       final cancelSuccess = await service.cancelReminder();
-      expect(cancelSuccess, isTrue);
+      expect(cancelSuccess, isFalse);
       final testSuccess = await service.showTestNotification(
         title: 'Test',
         body: 'Body',
       );
-      expect(testSuccess, isTrue);
+      expect(testSuccess, isFalse);
     });
 
     test('ReminderController.setEnabled throws and does NOT persist enabled=true when scheduling fails', () async {

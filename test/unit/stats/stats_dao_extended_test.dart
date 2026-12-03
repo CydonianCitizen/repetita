@@ -62,7 +62,24 @@ void main() {
                 reviewedAt: now,
               ),
             );
-        // Young fail (< 21 days, rating 1)
+        // Young fail (< 21 days, rating 1, review state = 2)
+        await db
+            .into(db.reviewLogs)
+            .insert(
+              ReviewLogsCompanion.insert(
+                cardId: card1,
+                rating: 1,
+                state: 2,
+                due: now,
+                stability: 1.0,
+                difficulty: 6.0,
+                elapsedDays: 3,
+                lastElapsedDays: 3,
+                scheduledDays: 1,
+                reviewedAt: now,
+              ),
+            );
+        // Learning-step review (state = 1) must be excluded from True Retention
         await db
             .into(db.reviewLogs)
             .insert(
@@ -71,10 +88,10 @@ void main() {
                 rating: 1,
                 state: 1,
                 due: now,
-                stability: 1.0,
+                stability: 0.4,
                 difficulty: 6.0,
-                elapsedDays: 3,
-                lastElapsedDays: 3,
+                elapsedDays: 0,
+                lastElapsedDays: 0,
                 scheduledDays: 1,
                 reviewedAt: now,
               ),
@@ -98,14 +115,14 @@ void main() {
             );
 
         // Insert for Deck 2:
-        // Mature fail (>= 21 days, rating 1)
+        // Mature fail (>= 21 days, rating 1, review state = 2)
         await db
             .into(db.reviewLogs)
             .insert(
               ReviewLogsCompanion.insert(
                 cardId: card2,
                 rating: 1,
-                state: 3,
+                state: 2,
                 due: now,
                 stability: 5.0,
                 difficulty: 7.0,

@@ -1,11 +1,48 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/l10n/generated/app_localizations.dart';
 import '../controllers/whiteboard_controller.dart';
 
+class _LiveStrokeNotifier extends ChangeNotifier
+    implements ValueListenable<WhiteboardStroke?> {
+  WhiteboardStroke? _stroke;
+  List<Offset>? _points;
+
+  @override
+  WhiteboardStroke? get value => _stroke;
+
+  void start(Offset point, Color color, double strokeWidth) {
+    _points = <Offset>[point];
+    _stroke = WhiteboardStroke(
+      points: _points!,
+      color: color,
+      strokeWidth: strokeWidth,
+    );
+    notifyListeners();
+  }
+
+  void addPoint(Offset point) {
+    final pts = _points;
+    if (pts == null) return;
+    pts.add(point);
+    notifyListeners();
+  }
+
+  WhiteboardStroke? finish() {
+    final completed = _stroke;
+    _stroke = null;
+    _points = null;
+    if (completed != null) {
+      notifyListeners();
+    }
+    return completed;
+  }
+}
+
 /// Interactive drawing canvas overlay for active motor recall during study.
-class WhiteboardCanvas extends ConsumerWidget {
+class WhiteboardCanvas extends ConsumerStatefulWidget {
   const WhiteboardCanvas({super.key});
 
   static const List<Color> _palette = [
@@ -18,7 +55,20 @@ class WhiteboardCanvas extends ConsumerWidget {
   ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WhiteboardCanvas> createState() => _WhiteboardCanvasState();
+}
+
+class _WhiteboardCanvasState extends ConsumerState<WhiteboardCanvas> {
+  final _liveStroke = _LiveStrokeNotifier();
+
+  @override
+  void dispose() {
+    _liveStroke.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final whiteboard = ref.watch(whiteboardControllerProvider);
     final notifier = ref.read(whiteboardControllerProvider.notifier);
     final theme = Theme.of(context);
@@ -39,18 +89,30 @@ class WhiteboardCanvas extends ConsumerWidget {
               child: GestureDetector(
                 key: const Key('whiteboard_gesture_detector'),
                 behavior: HitTestBehavior.opaque,
-                onPanStart: (details) =>
-                    notifier.startStroke(details.localPosition),
+                onPanStart: (details) => _liveStroke.start(
+                  details.localPosition,
+                  whiteboard.selectedColor,
+                  whiteboard.strokeWidth,
+                ),
                 onPanUpdate: (details) =>
-                    notifier.addPoint(details.localPosition),
-                onPanEnd: (_) => notifier.endStroke(),
-                onPanCancel: notifier.endStroke,
-                child: CustomPaint(
-                  painter: WhiteboardPainter(
-                    strokes: whiteboard.strokes,
-                    activeStroke: whiteboard.activeStroke,
+                    _liveStroke.addPoint(details.localPosition),
+                onPanEnd: (_) {
+                  final finished = _liveStroke.finish();
+                  if (finished != null) notifier.commitStroke(finished);
+                },
+                onPanCancel: () {
+                  final finished = _liveStroke.finish();
+                  if (finished != null) notifier.commitStroke(finished);
+                },
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: WhiteboardPainter(
+                      strokes: whiteboard.strokes,
+                      activeStroke: whiteboard.activeStroke,
+                      liveStrokeNotifier: _liveStroke,
+                    ),
+                    size: Size.infinite,
                   ),
-                  size: Size.infinite,
                 ),
               ),
             ),
@@ -85,7 +147,7 @@ class WhiteboardCanvas extends ConsumerWidget {
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
-                          children: _palette.map((color) {
+                          children: WhiteboardCanvas._palette.map((color) {
                             final isSelected =
                                 whiteboard.selectedColor.toARGB32() ==
                                 color.toARGB32();
@@ -160,14 +222,21 @@ class WhiteboardCanvas extends ConsumerWidget {
 }
 
 class WhiteboardPainter extends CustomPainter {
-  WhiteboardPainter({required this.strokes, this.activeStroke});
+  WhiteboardPainter({
+    required this.strokes,
+    this.activeStroke,
+    ValueListenable<WhiteboardStroke?>? liveStrokeNotifier,
+  }) : _liveStrokeNotifier = liveStrokeNotifier,
+       super(repaint: liveStrokeNotifier);
 
   final List<WhiteboardStroke> strokes;
   final WhiteboardStroke? activeStroke;
+  final ValueListenable<WhiteboardStroke?>? _liveStrokeNotifier;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final allStrokes = [...strokes, ?activeStroke];
+    final live = _liveStrokeNotifier?.value ?? activeStroke;
+    final allStrokes = [...strokes, ?live];
 
     for (final stroke in allStrokes) {
       if (stroke.points.isEmpty) continue;

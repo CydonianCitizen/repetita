@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/algorithms/image_occlusion/image_occlusion_parser.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/theme/card_state_colors.dart';
 import '../../../core/widgets/error_view.dart';
@@ -19,6 +22,7 @@ class CardBrowserScreen extends ConsumerStatefulWidget {
 
 class _CardBrowserScreenState extends ConsumerState<CardBrowserScreen> {
   late final TextEditingController _searchController;
+  Timer? _searchDebounce;
 
   @override
   void initState() {
@@ -29,8 +33,18 @@ class _CardBrowserScreenState extends ConsumerState<CardBrowserScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) {
+        ref.read(cardBrowserFilterProvider.notifier).setQuery(value);
+      }
+    });
   }
 
   @override
@@ -64,6 +78,7 @@ class _CardBrowserScreenState extends ConsumerState<CardBrowserScreen> {
               tooltip: l10n?.resetFilters ?? 'Reset filters',
               icon: const Icon(Icons.filter_alt_off_outlined),
               onPressed: () {
+                _searchDebounce?.cancel();
                 _searchController.clear();
                 ref.read(cardBrowserFilterProvider.notifier).reset();
               },
@@ -88,6 +103,7 @@ class _CardBrowserScreenState extends ConsumerState<CardBrowserScreen> {
                     IconButton(
                       icon: const Icon(Icons.clear),
                       onPressed: () {
+                        _searchDebounce?.cancel();
                         _searchController.clear();
                         ref
                             .read(cardBrowserFilterProvider.notifier)
@@ -95,9 +111,7 @@ class _CardBrowserScreenState extends ConsumerState<CardBrowserScreen> {
                       },
                     ),
                 ],
-                onChanged: (value) {
-                  ref.read(cardBrowserFilterProvider.notifier).setQuery(value);
-                },
+                onChanged: _onSearchChanged,
                 elevation: const WidgetStatePropertyAll(0),
                 backgroundColor: WidgetStatePropertyAll(
                   colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
@@ -402,7 +416,11 @@ class _CardBrowserScreenState extends ConsumerState<CardBrowserScreen> {
 
                                 // Front text
                                 Text(
-                                  card.front,
+                                  ImageOcclusionParser.isImageOcclusion(
+                                        card.front,
+                                      )
+                                      ? 'Image Occlusion'
+                                      : card.front,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodyMedium?.copyWith(

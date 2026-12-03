@@ -104,14 +104,15 @@ class FsrsOptimizer {
         count++;
 
         // Update difficulty
+        final prevD = d;
         final rating = review.rating.clamp(1, 4);
         final deltaD = -w[6] * (rating - 3);
         final dPrime = d + deltaD;
         d = (w[7] * d0Good + (1.0 - w[7]) * dPrime).clamp(1.0, 10.0);
 
-        // Update stability
+        // Update stability (uses pre-update difficulty prevD, matching FsrsEngine)
         if (rating == 1) {
-          final dPower = pow(d, -w[12]).toDouble();
+          final dPower = pow(prevD, -w[12]).toDouble();
           final sPower = pow(s + 1.0, w[13]).toDouble() - 1.0;
           final rFactor = exp(w[14] * (1.0 - r));
           final lapseS = w[11] * dPower * sPower * rFactor;
@@ -125,7 +126,7 @@ class FsrsOptimizer {
               s *
               (1.0 +
                   expW8 *
-                      (11.0 - d) *
+                      (11.0 - prevD) *
                       sPower *
                       rFactor *
                       hardPenalty *
@@ -152,14 +153,17 @@ class FsrsOptimizer {
       final orig = wTemp[j];
 
       wTemp[j] = orig + gradientStep;
-      final lossPlus = calculateLoss(histories, clampWeights(wTemp));
+      final wPlus = clampWeights(wTemp);
+      final lossPlus = calculateLoss(histories, wPlus);
 
       wTemp[j] = orig - gradientStep;
-      final lossMinus = calculateLoss(histories, clampWeights(wTemp));
+      final wMinus = clampWeights(wTemp);
+      final lossMinus = calculateLoss(histories, wMinus);
 
       wTemp[j] = orig;
 
-      gradients[j] = (lossPlus - lossMinus) / (2.0 * gradientStep);
+      final span = wPlus[j] - wMinus[j];
+      gradients[j] = span > 0 ? (lossPlus - lossMinus) / span : 0.0;
       if (gradients[j].isNaN || gradients[j].isInfinite) {
         gradients[j] = 0.0;
       }
