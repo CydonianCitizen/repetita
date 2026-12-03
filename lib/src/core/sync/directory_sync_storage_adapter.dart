@@ -127,7 +127,8 @@ class DirectorySyncStorageAdapter {
       }
 
       if (lastNewlineIdx == -1) {
-        if (bytesToRead == maxReadBatchBytes && remainingBytes > maxReadBatchBytes) {
+        if (bytesToRead == maxReadBatchBytes &&
+            remainingBytes > maxReadBatchBytes) {
           throw const FormatException(
             'Single sync event line exceeds maximum allowed batch size ($maxReadBatchBytes bytes)',
           );

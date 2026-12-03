@@ -89,8 +89,12 @@ class TypeInDiffer {
         : expRunes;
 
     // If case folding changes rune count (rare Unicode edge cases), align cleanly
-    final actCmp = actCmpRunes.length == actRunes.length ? actCmpRunes : actRunes;
-    final expCmp = expCmpRunes.length == expRunes.length ? expCmpRunes : expRunes;
+    final actCmp = actCmpRunes.length == actRunes.length
+        ? actCmpRunes
+        : actRunes;
+    final expCmp = expCmpRunes.length == expRunes.length
+        ? expCmpRunes
+        : expRunes;
 
     final n = actRunes.length;
     final m = expRunes.length;
@@ -154,7 +158,8 @@ class TypeInDiffer {
           ),
         );
         j--;
-      } else if (i > 0 && (j == 0 || dp[i * cols + j - 1] < dp[(i - 1) * cols + j])) {
+      } else if (i > 0 &&
+          (j == 0 || dp[i * cols + j - 1] < dp[(i - 1) * cols + j])) {
         rawTokens.add(
           TypeInDiffSegment(
             String.fromCharCode(actRunes[i - 1]),
@@ -223,7 +228,9 @@ class TypeInDiffer {
     if (actRunes.length - suffix > prefix) {
       segments.add(
         TypeInDiffSegment(
-          String.fromCharCodes(actRunes.sublist(prefix, actRunes.length - suffix)),
+          String.fromCharCodes(
+            actRunes.sublist(prefix, actRunes.length - suffix),
+          ),
           TypeInCharStatus.wrong,
         ),
       );
@@ -231,7 +238,9 @@ class TypeInDiffer {
     if (expRunes.length - suffix > prefix) {
       segments.add(
         TypeInDiffSegment(
-          String.fromCharCodes(expRunes.sublist(prefix, expRunes.length - suffix)),
+          String.fromCharCodes(
+            expRunes.sublist(prefix, expRunes.length - suffix),
+          ),
           TypeInCharStatus.missing,
         ),
       );

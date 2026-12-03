@@ -735,7 +735,9 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                         controller.buryCurrentCard().catchError((Object e) {
                           if (mounted) {
                             messenger.showSnackBar(
-                              SnackBar(content: Text('Failed to bury card: $e')),
+                              SnackBar(
+                                content: Text('Failed to bury card: $e'),
+                              ),
                             );
                           }
                         }),

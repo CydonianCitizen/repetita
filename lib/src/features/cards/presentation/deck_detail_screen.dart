@@ -617,9 +617,7 @@ class _DeckCardsSection extends ConsumerWidget {
                           ref
                               .read(deckCardSearchQueryProvider.notifier)
                               .clear();
-                          ref
-                              .read(deckCardFlagFilterProvider.notifier)
-                              .clear();
+                          ref.read(deckCardFlagFilterProvider.notifier).clear();
                           searchController.clear();
                         },
                         child: Text(l10n?.filterAll ?? 'Show all cards'),

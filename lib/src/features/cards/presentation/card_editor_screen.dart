@@ -178,9 +178,9 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to insert image: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to insert image: $e')));
       }
     }
   }
@@ -345,9 +345,9 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
         },
         onError: (e) {
           if (mounted) {
-            ScaffoldMessenger.of(this.context).showSnackBar(
-              SnackBar(content: Text('Failed to create tag: $e')),
-            );
+            ScaffoldMessenger.of(
+              this.context,
+            ).showSnackBar(SnackBar(content: Text('Failed to create tag: $e')));
           }
         },
       ),

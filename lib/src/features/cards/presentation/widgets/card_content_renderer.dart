@@ -33,7 +33,9 @@ class CardContentRenderer extends StatelessWidget {
     var i = 0;
     final len = text.length;
     while (i < len) {
-      if (i + 1 < len && text.codeUnitAt(i) == 0x24 && text.codeUnitAt(i + 1) == 0x24) {
+      if (i + 1 < len &&
+          text.codeUnitAt(i) == 0x24 &&
+          text.codeUnitAt(i + 1) == 0x24) {
         final close = text.indexOf(r'$$', i + 2);
         if (close != -1) {
           matches.add((
@@ -47,7 +49,9 @@ class CardContentRenderer extends StatelessWidget {
         i += 2;
         continue;
       }
-      if (i + 1 < len && text.codeUnitAt(i) == 0x5C && text.codeUnitAt(i + 1) == 0x5B) {
+      if (i + 1 < len &&
+          text.codeUnitAt(i) == 0x5C &&
+          text.codeUnitAt(i + 1) == 0x5B) {
         final close = text.indexOf(r'\]', i + 2);
         if (close != -1) {
           matches.add((
@@ -99,7 +103,9 @@ class CardContentRenderer extends StatelessWidget {
           continue;
         }
         // Pandoc/TeX rule: opening $ cannot be followed by whitespace
-        if (i + 1 >= len || text.codeUnitAt(i + 1) == 0x20 || text.codeUnitAt(i + 1) == 0x0A) {
+        if (i + 1 >= len ||
+            text.codeUnitAt(i + 1) == 0x20 ||
+            text.codeUnitAt(i + 1) == 0x0A) {
           i++;
           continue;
         }

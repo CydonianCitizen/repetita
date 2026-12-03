@@ -11,7 +11,8 @@ final homeWidgetServiceProvider = Provider<HomeWidgetService>((ref) {
 
 class HomeWidgetService {
   const HomeWidgetService({MethodChannel? channel})
-    : _channel = channel ?? const MethodChannel('com.cydoniancitizen.repetita/widget');
+    : _channel =
+          channel ?? const MethodChannel('com.cydoniancitizen.repetita/widget');
 
   final MethodChannel _channel;
 

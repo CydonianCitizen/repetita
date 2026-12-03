@@ -499,12 +499,7 @@ class StudySessionController extends _$StudySessionController {
     });
   }
 
-  String _formatInterval(
-    Rating rating,
-    int days,
-    DateTime due,
-    DateTime now,
-  ) {
+  String _formatInterval(Rating rating, int days, DateTime due, DateTime now) {
     if (rating == Rating.again) {
       return '10m';
     }

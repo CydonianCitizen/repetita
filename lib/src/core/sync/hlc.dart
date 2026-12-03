@@ -53,7 +53,10 @@ class Hlc implements Comparable<Hlc> {
 
   /// Advances the clock when a local event is generated.
   Hlc send([DateTime? now]) {
-    final wallMs = max(0, (now ?? DateTime.now().toUtc()).millisecondsSinceEpoch);
+    final wallMs = max(
+      0,
+      (now ?? DateTime.now().toUtc()).millisecondsSinceEpoch,
+    );
     if (wallMs > millis) {
       return Hlc(millis: wallMs, counter: 0, nodeId: nodeId);
     }
@@ -66,7 +69,10 @@ class Hlc implements Comparable<Hlc> {
   /// Merges a remote HLC on incoming sync, updating the local clock
   /// to ensure causality (Lamport condition: local > remote).
   Hlc receive(Hlc remote, [DateTime? now]) {
-    final wallMs = max(0, (now ?? DateTime.now().toUtc()).millisecondsSinceEpoch);
+    final wallMs = max(
+      0,
+      (now ?? DateTime.now().toUtc()).millisecondsSinceEpoch,
+    );
 
     // Check drift guard: if remote time is excessively ahead of physical time,
     // we clamp the physical advance to wallMs + maxDriftMs to prevent clock sabotage.

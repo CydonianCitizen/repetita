@@ -238,21 +238,20 @@ class ColumnGroupMerger {
         if (sep > 0 && sep < event.globalId.length - 1) {
           final cardGid = event.globalId.substring(0, sep);
           final tagGid = event.globalId.substring(sep + 1);
-          final existingCt = await (db.select(db.cardTags)
-                ..where(
-                  (t) =>
-                      t.cardGlobalId.equals(cardGid) &
-                      t.tagGlobalId.equals(tagGid),
-                ))
-              .getSingleOrNull();
+          final existingCt =
+              await (db.select(db.cardTags)..where(
+                    (t) =>
+                        t.cardGlobalId.equals(cardGid) &
+                        t.tagGlobalId.equals(tagGid),
+                  ))
+                  .getSingleOrNull();
           if (existingCt != null &&
               event.deletedHlc.compareTo(existingCt.updatedHlc) >= 0) {
-            await (db.delete(db.cardTags)
-                  ..where(
-                    (t) =>
-                        t.cardId.equals(existingCt.cardId) &
-                        t.tagId.equals(existingCt.tagId),
-                  ))
+            await (db.delete(db.cardTags)..where(
+                  (t) =>
+                      t.cardId.equals(existingCt.cardId) &
+                      t.tagId.equals(existingCt.tagId),
+                ))
                 .go();
           }
         }
@@ -370,10 +369,7 @@ class ColumnGroupMerger {
                 updatedHlc: const Value(''),
               ),
             );
-        cache?.decks[event.deckGlobalId] = (
-          id: localDeckId,
-          updatedHlc: '',
-        );
+        cache?.decks[event.deckGlobalId] = (id: localDeckId, updatedHlc: '');
       }
 
       final cardId = await db
@@ -542,9 +538,9 @@ class ColumnGroupMerger {
     final ctKey = '${event.cardGlobalId}:${event.tagGlobalId}';
     final tombstoneHlc = cache != null
         ? cache.tombstones[ctKey]
-        : (await (db.select(db.syncTombstones)
-                    ..where((t) => t.globalId.equals(ctKey)))
-                  .getSingleOrNull())
+        : (await (db.select(
+                db.syncTombstones,
+              )..where((t) => t.globalId.equals(ctKey))).getSingleOrNull())
               ?.deletedHlc;
     if (tombstoneHlc != null && tombstoneHlc.compareTo(event.updatedHlc) >= 0) {
       return; // CardTag association was removed

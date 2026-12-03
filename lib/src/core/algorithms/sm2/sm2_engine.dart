@@ -66,17 +66,20 @@ class Sm2Engine implements SrsScheduler {
 
         if (rating == Rating.hard) {
           final computed = (baseInterval * 1.2).round();
-          rawIntervalDays =
-              computed > baseInterval ? computed : baseInterval + 1;
+          rawIntervalDays = computed > baseInterval
+              ? computed
+              : baseInterval + 1;
         } else if (rating == Rating.good) {
           final computed = (baseInterval * nextEf).round();
-          rawIntervalDays =
-              computed > baseInterval ? computed : baseInterval + 1;
+          rawIntervalDays = computed > baseInterval
+              ? computed
+              : baseInterval + 1;
         } else {
           // Easy bonus: 1.3x on top of EF
           final computed = (baseInterval * nextEf * 1.3).round();
-          rawIntervalDays =
-              computed > baseInterval ? computed : baseInterval + 2;
+          rawIntervalDays = computed > baseInterval
+              ? computed
+              : baseInterval + 2;
         }
       }
     }

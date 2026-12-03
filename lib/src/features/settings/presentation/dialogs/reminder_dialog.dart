@@ -267,9 +267,7 @@ class ReminderDialog extends ConsumerWidget {
                                 title:
                                     l10n?.notificationTitle ??
                                     'Time to review with repetita!',
-                                body:
-                                    l10n?.notificationBody ??
-                                    'You have spaced repetition flashcards due for review today.',
+                                body: l10n?.notificationBody ?? 'You have spaced repetition flashcards due for review today.',
                               );
                         } catch (e) {
                           if (context.mounted) {

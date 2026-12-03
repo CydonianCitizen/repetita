@@ -68,10 +68,7 @@ void main() {
         () => mediaService.getMediaFile(r'C:\Windows\win.ini'),
         throwsArgumentError,
       );
-      expect(
-        () => mediaService.getMediaFile('CON.png'),
-        throwsArgumentError,
-      );
+      expect(() => mediaService.getMediaFile('CON.png'), throwsArgumentError);
 
       final safe = mediaService.getMediaFile('media://diagram_01.png');
       expect(
@@ -153,88 +150,98 @@ void main() {
       );
     });
 
-    test('BUG-01: Tombstone with older HLC does not delete newer edited card', () async {
-      final merger = ColumnGroupMerger(db);
-      final now = DateTime.utc(2026, 6, 1);
+    test(
+      'BUG-01: Tombstone with older HLC does not delete newer edited card',
+      () async {
+        final merger = ColumnGroupMerger(db);
+        final now = DateTime.utc(2026, 6, 1);
 
-      await merger.mergeEvents([
-        const DeckSyncEvent(
-          globalId: 'deck-1',
-          name: 'Bio',
-          updatedHlc: '000000000000100:00000:devA',
-        ),
-        CardSyncEvent(
-          globalId: 'card-1',
-          deckGlobalId: 'deck-1',
-          front: 'Updated Front',
-          back: 'Updated Back',
-          contentHlc: '000000000000200:00000:devB',
-          scheduleHlc: '000000000000200:00000:devB',
-          state: 0,
-          stability: 0.0,
-          difficulty: 0.0,
-          due: now,
-          reps: 0,
-          lapses: 0,
-          isSuspended: false,
-          easinessFactor: 2.5,
-          flag: 0,
-        ),
-        // Older tombstone arriving AFTER the newer edit
-        const TombstoneSyncEvent(
-          globalId: 'card-1',
-          deletedHlc: '000000000000150:00000:devA',
-          entityType: 0,
-        ),
-      ]);
+        await merger.mergeEvents([
+          const DeckSyncEvent(
+            globalId: 'deck-1',
+            name: 'Bio',
+            updatedHlc: '000000000000100:00000:devA',
+          ),
+          CardSyncEvent(
+            globalId: 'card-1',
+            deckGlobalId: 'deck-1',
+            front: 'Updated Front',
+            back: 'Updated Back',
+            contentHlc: '000000000000200:00000:devB',
+            scheduleHlc: '000000000000200:00000:devB',
+            state: 0,
+            stability: 0.0,
+            difficulty: 0.0,
+            due: now,
+            reps: 0,
+            lapses: 0,
+            isSuspended: false,
+            easinessFactor: 2.5,
+            flag: 0,
+          ),
+          // Older tombstone arriving AFTER the newer edit
+          const TombstoneSyncEvent(
+            globalId: 'card-1',
+            deletedHlc: '000000000000150:00000:devA',
+            entityType: 0,
+          ),
+        ]);
 
-      final cards = await db.select(db.cards).get();
-      expect(cards.length, equals(1));
-      expect(cards.first.front, equals('Updated Front'));
-    });
+        final cards = await db.select(db.cards).get();
+        expect(cards.length, equals(1));
+        expect(cards.first.front, equals('Updated Front'));
+      },
+    );
 
-    test('BUG-02: AnkiExportService maps revlog.cid to exported Anki card ID', () async {
-      final deckId = await db.decksDao.createDeck(name: 'ExportDeck');
-      final cardId = await db.cardsDao.createCard(
-        deckId: deckId,
-        front: 'Q',
-        back: 'A',
-      );
-      final now = DateTime.now().toUtc();
-      await db.into(db.reviewLogs).insert(
-        ReviewLogsCompanion.insert(
-          cardId: cardId,
-          rating: 3,
-          state: 2,
-          due: now,
-          stability: 5.0,
-          difficulty: 5.0,
-          elapsedDays: 2,
-          lastElapsedDays: 2,
-          scheduledDays: 5,
-          reviewedAt: now,
-        ),
-      );
+    test(
+      'BUG-02: AnkiExportService maps revlog.cid to exported Anki card ID',
+      () async {
+        final deckId = await db.decksDao.createDeck(name: 'ExportDeck');
+        final cardId = await db.cardsDao.createCard(
+          deckId: deckId,
+          front: 'Q',
+          back: 'A',
+        );
+        final now = DateTime.now().toUtc();
+        await db
+            .into(db.reviewLogs)
+            .insert(
+              ReviewLogsCompanion.insert(
+                cardId: cardId,
+                rating: 3,
+                state: 2,
+                due: now,
+                stability: 5.0,
+                difficulty: 5.0,
+                elapsedDays: 2,
+                lastElapsedDays: 2,
+                scheduledDays: 5,
+                reviewedAt: now,
+              ),
+            );
 
-      final exporter = AnkiExportService(db);
-      final apkgBytes = await exporter.exportDeckToApkg(
-        deckId,
-        includeRevlog: true,
-      );
-      final archive = ZipDecoder().decodeBytes(apkgBytes);
-      final dbEntry = archive.firstWhere((f) => f.name == 'collection.anki2');
-      final tmpSql = File(p.join(tempDir.path, 'out.anki2'));
-      await tmpSql.writeAsBytes(dbEntry.content as List<int>);
+        final exporter = AnkiExportService(db);
+        final apkgBytes = await exporter.exportDeckToApkg(
+          deckId,
+          includeRevlog: true,
+        );
+        final archive = ZipDecoder().decodeBytes(apkgBytes);
+        final dbEntry = archive.firstWhere((f) => f.name == 'collection.anki2');
+        final tmpSql = File(p.join(tempDir.path, 'out.anki2'));
+        await tmpSql.writeAsBytes(dbEntry.content as List<int>);
 
-      final ankiDb = sqlite.sqlite3.open(tmpSql.path);
-      try {
-        final exportedCardId = ankiDb.select('SELECT id FROM cards').first['id'] as int;
-        final revlogCid = ankiDb.select('SELECT cid FROM revlog').first['cid'] as int;
-        expect(revlogCid, equals(exportedCardId));
-      } finally {
-        ankiDb.close();
-      }
-    });
+        final ankiDb = sqlite.sqlite3.open(tmpSql.path);
+        try {
+          final exportedCardId =
+              ankiDb.select('SELECT id FROM cards').first['id'] as int;
+          final revlogCid =
+              ankiDb.select('SELECT cid FROM revlog').first['cid'] as int;
+          expect(revlogCid, equals(exportedCardId));
+        } finally {
+          ankiDb.close();
+        }
+      },
+    );
 
     test('BUG-03: JSON Backup round-trip succeeds when card text is an ISO date or 8-digit number', () async {
       final deckId = await db.decksDao.createDeck(name: '20240101');
@@ -275,13 +282,19 @@ void main() {
       // Second call must NOT overwrite the start date
       await svc.startVacation(DateTime.utc(2026, 6, 5));
 
-      final shifted = await svc.endVacation(resumeDate: DateTime.utc(2026, 6, 6));
+      final shifted = await svc.endVacation(
+        resumeDate: DateTime.utc(2026, 6, 6),
+      );
       expect(shifted, equals(1));
       // Second endVacation call must be a no-op (never double-shift)
-      final shiftedAgain = await svc.endVacation(resumeDate: DateTime.utc(2026, 6, 6));
+      final shiftedAgain = await svc.endVacation(
+        resumeDate: DateTime.utc(2026, 6, 6),
+      );
       expect(shiftedAgain, equals(0));
 
-      final card = await (db.select(db.cards)..where((c) => c.id.equals(cardId))).getSingle();
+      final card = await (db.select(
+        db.cards,
+      )..where((c) => c.id.equals(cardId))).getSingle();
       expect(card.due.toUtc(), equals(DateTime.utc(2026, 6, 15)));
     });
 
@@ -329,8 +342,16 @@ void main() {
       );
 
       final tree = DeckHierarchyHelper.buildTree([
-        DeckWithCounts(deck: makeDeck(1, 'Bio :: Cell'), totalCards: 5, dueCards: 2),
-        DeckWithCounts(deck: makeDeck(2, 'Bio::Cell'), totalCards: 3, dueCards: 1),
+        DeckWithCounts(
+          deck: makeDeck(1, 'Bio :: Cell'),
+          totalCards: 5,
+          dueCards: 2,
+        ),
+        DeckWithCounts(
+          deck: makeDeck(2, 'Bio::Cell'),
+          totalCards: 3,
+          dueCards: 1,
+        ),
       ]);
 
       expect(tree.length, equals(1));
@@ -352,17 +373,17 @@ void main() {
       expect(plan.dailyNewCardsQuota, equals(5));
     });
 
-    test('SEC-02: AnkiPackageService rejects archive with excessive entry count', () async {
-      final archive = Archive();
-      // Create a tiny invalid zip without collection.anki2
-      archive.addFile(ArchiveFile('dummy', 1, [0]));
-      final bytes = ZipEncoder().encode(archive);
-      final svc = AnkiPackageService(db);
-      await expectLater(
-        svc.importApkgBytes(bytes),
-        throwsFormatException,
-      );
-    });
+    test(
+      'SEC-02: AnkiPackageService rejects archive with excessive entry count',
+      () async {
+        final archive = Archive();
+        // Create a tiny invalid zip without collection.anki2
+        archive.addFile(ArchiveFile('dummy', 1, [0]));
+        final bytes = ZipEncoder().encode(archive);
+        final svc = AnkiPackageService(db);
+        await expectLater(svc.importApkgBytes(bytes), throwsFormatException);
+      },
+    );
 
     test('SEC-12: ImageOcclusionParser handles adversarial unclosed input in linear time', () {
       final adversarial = '{{io::${'::' * 4000}';
@@ -388,7 +409,8 @@ void main() {
     });
 
     test('SEC-14: MediaService falls back to safe extension for disallowed file types', () async {
-      final mediaDir = Directory(p.join(tempDir.path, 'media_ext'))..createSync();
+      final mediaDir = Directory(p.join(tempDir.path, 'media_ext'))
+        ..createSync();
       final mediaService = MediaService(
         mediaDao: db.mediaDao,
         mediaDirectory: mediaDir,

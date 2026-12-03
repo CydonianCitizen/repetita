@@ -32,10 +32,8 @@ final deckTagsProvider = StreamProvider.autoDispose
       return dao.watchTagsForDeck(deckId);
     });
 
-final deckTagFilterProvider =
-    NotifierProvider.autoDispose.family<DeckTagFilter, int?, int>(
-      DeckTagFilter.new,
-    );
+final deckTagFilterProvider = NotifierProvider.autoDispose
+    .family<DeckTagFilter, int?, int>(DeckTagFilter.new);
 
 class DeckTagFilter extends Notifier<int?> {
   DeckTagFilter(this.deckId);

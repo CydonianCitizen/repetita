@@ -51,9 +51,7 @@ final refreshRateControllerProvider =
     NotifierProvider<
       EnumSettingNotifier<RefreshRatePreference>,
       RefreshRatePreference
-    >(
-      () => _RefreshRateSettingNotifier(),
-    );
+    >(() => _RefreshRateSettingNotifier());
 
 class _RefreshRateSettingNotifier
     extends EnumSettingNotifier<RefreshRatePreference> {

@@ -101,7 +101,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         if (mounted) {
           final l10n = AppLocalizations.of(context);
           final detail = e is FormatException ? ': ${e.message}' : '';
-          _showErrorSnackBar('${l10n?.restoreFailed ?? "Restore failed"}$detail');
+          _showErrorSnackBar(
+            '${l10n?.restoreFailed ?? "Restore failed"}$detail',
+          );
         }
       }
     }
@@ -221,7 +223,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         if (mounted) {
           final errL10n = AppLocalizations.of(context);
           final detail = e is FormatException ? ': ${e.message}' : '';
-          _showErrorSnackBar('${errL10n?.importFailed ?? "Import failed"}$detail');
+          _showErrorSnackBar(
+            '${errL10n?.importFailed ?? "Import failed"}$detail',
+          );
         }
       }
     }
@@ -621,9 +625,9 @@ class _AnkiDestinationDialogState extends State<_AnkiDestinationDialog> {
           child: Text(l10n?.cancel ?? 'Cancel'),
         ),
         FilledButton(
-          onPressed: () => Navigator.of(context).pop((
-            targetDeckId: _importIntoExisting ? _selectedDeckId : null,
-          )),
+          onPressed: () => Navigator.of(
+            context,
+          ).pop((targetDeckId: _importIntoExisting ? _selectedDeckId : null)),
           child: Text(l10n?.ok ?? 'OK'),
         ),
       ],

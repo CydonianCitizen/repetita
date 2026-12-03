@@ -30,9 +30,8 @@ class ImageOcclusionData {
 class ImageOcclusionParser {
   const ImageOcclusionParser._();
 
-  static ({String mediaRef, String activeBoxId, String rawPayload})? _extractRawParts(
-    String text,
-  ) {
+  static ({String mediaRef, String activeBoxId, String rawPayload})?
+  _extractRawParts(String text) {
     final start = text.indexOf('{{io::');
     if (start == -1) return null;
     final bodyStart = start + 6;

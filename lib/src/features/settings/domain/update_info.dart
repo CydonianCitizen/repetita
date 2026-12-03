@@ -51,9 +51,7 @@ class UpdateInfo {
     }
   }
 
-  static ({List<int> core, List<String> preRelease}) _parseSemVer(
-    String raw,
-  ) {
+  static ({List<int> core, List<String> preRelease}) _parseSemVer(String raw) {
     var s = raw.trim().replaceFirst(RegExp(r'^[vV]'), '');
     final buildIdx = s.indexOf('+');
     if (buildIdx != -1) s = s.substring(0, buildIdx);

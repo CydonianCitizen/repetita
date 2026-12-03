@@ -105,11 +105,15 @@ class BackupPayload {
 
     final rawExportedAt = json['exportedAt'];
     if (rawExportedAt is! String) {
-      throw const FormatException('Missing or invalid exportedAt in backup JSON');
+      throw const FormatException(
+        'Missing or invalid exportedAt in backup JSON',
+      );
     }
     final exportedAt = DateTime.tryParse(rawExportedAt)?.toUtc();
     if (exportedAt == null) {
-      throw const FormatException('Invalid exportedAt timestamp in backup JSON');
+      throw const FormatException(
+        'Invalid exportedAt timestamp in backup JSON',
+      );
     }
 
     Map<String, dynamic> asMap(dynamic item, String label) {
@@ -120,9 +124,7 @@ class BackupPayload {
     }
 
     final decksList = (json['decks'] as List)
-        .map(
-          (d) => Deck.fromJson(asMap(d, 'deck'), serializer: serializer),
-        )
+        .map((d) => Deck.fromJson(asMap(d, 'deck'), serializer: serializer))
         .toList();
     final cardsList = (json['cards'] as List).map((c) {
       final map = Map<String, dynamic>.of(asMap(c, 'card'));
@@ -140,9 +142,7 @@ class BackupPayload {
     }
     final tagsList =
         (rawTags as List?)
-            ?.map(
-              (t) => Tag.fromJson(asMap(t, 'tag'), serializer: serializer),
-            )
+            ?.map((t) => Tag.fromJson(asMap(t, 'tag'), serializer: serializer))
             .toList() ??
         const [];
     final rawCardTags = json['cardTags'];

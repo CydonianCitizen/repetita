@@ -12,12 +12,7 @@ class StatsController extends _$StatsController {
     final dao = ref.watch(statsDaoProvider);
     final now = DateTime.now().toUtc();
 
-    final (
-      stateCounts,
-      forecast,
-      dailyReviewCounts,
-      currentStreak,
-    ) = await (
+    final (stateCounts, forecast, dailyReviewCounts, currentStreak) = await (
       dao.getCardStateCounts(deckId: deckId),
       dao.getDueForecast(deckId: deckId, days: 7, fromDate: now),
       dao.getDailyReviewCounts(deckId: deckId, days: 105, toDate: now),

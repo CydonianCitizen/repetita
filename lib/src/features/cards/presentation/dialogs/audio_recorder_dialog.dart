@@ -203,9 +203,9 @@ class _AudioRecorderDialogState extends ConsumerState<AudioRecorderDialog> {
     } catch (e) {
       _isSaving = false;
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save recording: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to save recording: $e')));
       }
     }
   }
